@@ -5,6 +5,11 @@ try {
   for (const width of [360, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
     const errors = [];
+    let adRequests = 0;
+    await page.route("https://pagead2.googlesyndication.com/**", (route) => {
+      adRequests++;
+      return route.abort();
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/");
     await expect(page.locator("article")).toHaveCount(4);
@@ -35,6 +40,23 @@ try {
     ).toBe(width);
     await page.goto(base + "/about/");
     await expect(page.locator(".about")).toContainText("고지금액");
+    await page.goto(base + "/ranking/");
+    await expect(page.locator(".tiles button")).toHaveCount(16);
+    await page.getByRole("button", { name: "경기", exact: true }).click();
+    await expect(page.locator(".result").first()).toContainText("명");
+    await page.getByRole("button", { name: "가입자 증가율" }).click();
+    await expect(page.locator(".result").first()).toContainText("%");
+    await page.getByRole("button", { name: "추정 평균 연봉" }).click();
+    await expect(page.locator(".result").first()).toContainText("만원");
+    await page.getByLabel("순위 업종").selectOption({ label: "제조" });
+    await page.locator(".map a").click();
+    await expect(page.getByLabel("업종")).toHaveValue("5");
+    await expect(page.locator("article").first()).toContainText("경기도");
+    await page.goto(base + "/search/?q=네이버");
+    await page.locator(".firms a").first().click();
+    await expect(page.locator(".about")).toContainText("14,600만원");
+    await expect(page.locator(".about")).toContainText("연결 재무제표");
+    expect(adRequests).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
   }

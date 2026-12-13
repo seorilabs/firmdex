@@ -4,7 +4,7 @@ const norm = (s: string) =>
     .toLowerCase()
     .replace(/주식회사|\(주\)|유한회사|\(유\)|[^가-힣a-z0-9]/g, "");
 let controller: AbortController;
-self.onmessage = async ({ data: { q, g, r, n, p, total, limit } }) => {
+self.onmessage = async ({ data: { q, g, areas, n, p, total, limit } }) => {
   controller?.abort();
   const ctl = (controller = new AbortController());
   let list: any[] = [];
@@ -26,7 +26,7 @@ self.onmessage = async ({ data: { q, g, r, n, p, total, limit } }) => {
         if (
           (!s || norm(name).includes(s)) &&
           (g === "" || group == g) &&
-          (r === "" || area == r) &&
+          (!areas.length || areas.includes(area)) &&
           (!n || count >= +n) &&
           (!p || pay >= +p)
         )

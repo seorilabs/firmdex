@@ -24,6 +24,7 @@ jobs:
           npm ci
           pip install -r requirements.txt
           python scripts/test_data.py
+          python scripts/disclosures.py
           python scripts/download.py
           python scripts/build.py
       - name: Select site path
@@ -36,7 +37,12 @@ jobs:
             if [ "$cname" = firmdex.seorilabs.com ]; then prefix=""; fi
           fi
           echo "VITE_PREFIX=$prefix" >> "$GITHUB_ENV"
-      - run: |
+      - name: Build and test Pages
+        env:
+          VITE_ADSENSE_APPROVED: ${{ vars.ADSENSE_APPROVED }}
+          VITE_ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
+          VITE_ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}
+        run: |
           npm run build
           npx playwright install --with-deps chromium
           mkdir -p .cache/site

@@ -9,5 +9,5 @@ assert run['head_repository']['full_name']=='seorilabs/firmdex'
 evidence['runs']=[dict(id='web',kind='web-browser',executor='ci',sourceSha=run['head_sha'],
     plannedAt=run['created_at'],startedAt=run['run_started_at'],completedAt=run['updated_at'],
     ciRun=dict(url=run['html_url']),isolatedData='Isolated Chromium contexts on locally served Pages artifact',
-    scenarios=[dict(id='full',status='passed',featureIds=['atlas','search','compare','collection','source'],evidence=[run['html_url']])])]
+    scenarios=[dict(id='full',status='passed',featureIds=['atlas','search','compare','collection','source','regions','rankings','disclosures','ads'],evidence=[run['html_url']])])]
 Path('current.json').write_text(json.dumps(evidence))
