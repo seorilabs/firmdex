@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "e2e": {
+    "workflow": ".github/workflows/check.yml",
+    "command": "node scripts/e2e.mjs"
+  },
+  "regressionPaths": ["package-lock.json", "src/**"],
+  "features": [
+    {
+      "id": "atlas",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "search",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "compare",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "collection",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "source",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    }
+  ]
+}
