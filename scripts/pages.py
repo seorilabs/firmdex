@@ -16,6 +16,7 @@ rows=[]
 for p in sorted(data.glob('b*.json')):
     rows.extend(json.loads(p.read_text()))
 assert len(rows)==meta['total']
+assert len(meta["featured"])==120
 links=''
 for key,field,title in [('g',4,'업종별'),('r',2,'지역별')]:
     links+=f'<h2>{title}</h2>'

@@ -68,7 +68,7 @@ for row,ind,bucket in rows:
     for b in {(ord(s[i])*31+ord(s[i+1]))%2048 for i in range(len(s)-1)}:
         search[b].append(row)
 for k,v in details.items():write('d'+k,v)
-for k,v in search.items():write('s'+str(k),v)
+for k in range(2048):write('s'+str(k),search[k])
 for i in range(0,len(rows),2000):write('b'+str(i//2000),browse[i:i+2000])
 write('meta',dict(months=months,regions=regions,labels=labels,total=len(rows),featured=[r for r in browse if r[6] and 70<=r[5]<=3000 and len(r[1])<=14][:120]))
 size=sum(p.stat().st_size for p in out.iterdir())

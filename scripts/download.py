@@ -1,12 +1,17 @@
-import json,re,ssl,certifi
+import json,re,ssl,certifi,time
 from urllib.request import urlopen
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 base='https://www.data.go.kr/'
 def get(url):
-    with urlopen(base+url,context=ssl.create_default_context(cafile=certifi.where()),timeout=120) as r:
-        return r.read()
+    for attempt in range(3):
+        try:
+            with urlopen(base+url,context=ssl.create_default_context(cafile=certifi.where()),timeout=120) as r:
+                return r.read()
+        except OSError:
+            if attempt==2:raise
+            time.sleep(3*(attempt+1))
 latest=re.search(r"fn_fileDataDown\('15083277', '(uddi:[\w-]+)'",get('data/15083277/fileData.do').decode())[1]
 args='?publicDataPk=15083277&publicDataDetailPk='
 history=get('tcs/dss/selectHistAndCsvData.do'+args+latest).decode()

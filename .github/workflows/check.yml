@@ -43,7 +43,7 @@ jobs:
           ln -s "$PWD/build" ".cache/site${VITE_PREFIX:-/root}"
           root=.cache/site
           if [ -z "$VITE_PREFIX" ]; then root=build; fi
-          python -m http.server 4123 --bind 127.0.0.1 --directory "$root" &
+          (cd "$root" && python -c 'import http.server as h; h.ThreadingHTTPServer.request_queue_size=128; h.ThreadingHTTPServer(("127.0.0.1",4123),h.SimpleHTTPRequestHandler).serve_forever()') &
           node scripts/e2e.mjs
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

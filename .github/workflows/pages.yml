@@ -46,10 +46,24 @@ jobs:
           path: payload
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
+      - name: Check for new publication
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed=true
+          if [ "${{ github.event.workflow_run.event }}" = schedule ]; then
+            site=$(gh api repos/seorilabs/firmdex/pages --jq .html_url)
+            tar xf payload/artifact.tar ./data/meta.json
+            if curl -fsSL --max-time 25 "${site%/}/data/meta.json" | cmp -s data/meta.json -; then changed=false; fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
+        if: steps.update.outputs.changed == 'true'
         with:
           name: github-pages
           path: payload/artifact.tar
           retention-days: 1
           if-no-files-found: error
       - uses: actions/deploy-pages@v5
+        if: steps.update.outputs.changed == 'true'
