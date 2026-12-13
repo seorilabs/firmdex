@@ -3,24 +3,26 @@
  import {Search,Bookmark,Shuffle,BookOpen,Scale,Compass,ArrowRight,Info} from '@lucide/svelte'
  import Building from '../Building.svelte'
  import './style.css'
+ const base=import.meta.env.VITE_PREFIX||''
  let meta:any=$state(),page=$state(''),q=$state(''),r=$state(''),g=$state(''),n=$state(''),p=$state('')
  let items:any[]=$state([]),details:any[]=$state([]),recent:any[]=$state([]),saved:string[]=$state([]),pair:string[]=$state([])
  let msg=$state('불러오는 중…'),notice=$state(''),more=$state(false),limit=$state(24),start=$state(0)
  let worker:Worker,timer:any
  const pay=(v:number)=>v?(v*100).toLocaleString('ko')+'만원':'비공개'
  const count=(v:number)=>v?v.toLocaleString('ko')+'명':'10명 미만'
- const url=(id:string)=>'/company/?id='+id
+ const url=(id:string)=>base+'/company/?id='+id
  const money=(v:number)=>v?'약 '+pay(v):'산출 제외'
  function load(k:string){try{return JSON.parse(localStorage.getItem(k)||'[]').filter((x:string)=>/^[0-9a-f]{24}$/.test(x))}catch{return []}}
  function store(k:string,v:string[]){try{localStorage.setItem(k,JSON.stringify(v))}catch{notice='브라우저 저장 공간을 사용할 수 없습니다.'}}
  const toggle=(a:string[],id:string)=>a.includes(id)?a.filter(x=>x!==id):[id,...a]
  function save(id:string){saved=toggle(saved,id);store('saved',saved);if(page==='collection')items=items.filter(a=>a[0]!==id)}
  function versus(id:string){pair=toggle(pair,id).slice(0,2);store('pair',pair)}
- async function data(file:string){const res=await fetch('/data/'+file+'.json');if(!res.ok)throw Error();return res.json()}
+ async function data(file:string){const res=await fetch(base+'/data/'+file+'.json');if(!res.ok)throw Error();return res.json()}
  async function read(id:string){if(!/^[a-f0-9]{24}$/.test(id))return null;return (await data('d'+id.slice(0,3)))[id]}
  function search(add=false){
  clearTimeout(timer);worker?.terminate();more=false;msg='검색 중…';items=[]
  if(!add)limit=24
+ if(!q&&g===''&&r===''&&!p&&!n&&!page){msg='';return}
  timer=setTimeout(()=>{
  worker=new Worker(new URL('../search.ts',import.meta.url),{type:'module'})
  worker.onmessage=({data})=>{items=data.list||[];more=data.more;msg=data.error?'자료를 불러오지 못했어요.':data.hint?'회사 이름을 두 글자 이상 입력하세요.':items.length?'':'검색 결과가 없어요.'}
@@ -28,7 +30,7 @@
  },200)
  }
  async function init(){
- page=location.pathname.split('/')[1]
+ page=location.pathname.slice(base.length).split('/')[1]
  const params=new URLSearchParams(location.search)
  saved=load('saved');pair=load('pair')
  meta=await data('meta');start=Math.floor(Date.now()/86400000)%116
@@ -40,7 +42,7 @@
  }else if(page==='collection'){
  for(let i=0;i<saved.length;i+=12)items.push(...(await Promise.all(saved.slice(i,i+12).map(read))).filter(Boolean).map(d=>d[0]))
  if(!items.length){msg='아직 수집한 사업장이 없어요.';return}
- }else if(page==='search'){q=params.get('q')||'';g=params.get('g')||'';r=params.get('r')||'';search();return}
+ }else if(page==='search'){q=params.get('q')||'';g=params.get('g')||'';r=params.get('r')||'';n=params.get('n')||'';p=params.get('p')||'';search();return}
  else if(!page)recent=(await Promise.all(load('recent').map(read))).filter(Boolean).map(d=>d[0])
  msg=''
  }
@@ -53,7 +55,7 @@
 {/snippet}
 {#snippet actions(a:any)}
 <button class:chosen={saved.includes(a[0])} aria-pressed={saved.includes(a[0])} onclick={()=>save(a[0])}><Bookmark size={17} fill={saved.includes(a[0])?'currentColor':'none'}/>{saved.includes(a[0])?'수집됨':'수집'}</button>
-<button class:chosen={pair.includes(a[0])} aria-pressed={pair.includes(a[0])} onclick={()=>versus(a[0])}><Scale size={17}/>{pair.includes(a[0])?'선택됨':'비교'}</button>
+{#if page!=='compare'}<button class:chosen={pair.includes(a[0])} aria-pressed={pair.includes(a[0])} onclick={()=>versus(a[0])}><Scale size={17}/>{pair.includes(a[0])?'선택됨':'비교'}</button>{/if}
 {/snippet}
 {#snippet grid(rows:any[])}
 <div class="grid">
@@ -70,7 +72,7 @@
 </div>
 {/snippet}
 <div data-sveltekit-reload>
-<header><nav><a class="brand" href="/"><i><BookOpen size={23}/></i>기업도감</a><a href="/"><Compass size={18}/>탐색</a><a href="/collection/"><Bookmark size={18}/>내 도감 {saved.length||''}</a><a href="/about/" aria-label="데이터 안내"><Info size={20}/></a></nav></header>
+<header><nav><a class="brand" href={base+'/'}><i><BookOpen size={23}/></i>기업도감</a><a href={base+'/'}><Compass size={18}/>탐색</a><a href={base+'/collection/'}><Bookmark size={18}/>내 도감 {saved.length||''}</a><a href={base+'/about/'} aria-label="데이터 안내"><Info size={20}/></a></nav></header>
 <main>
 {#if !page||page==='search'}
 <section class="hero">
@@ -78,7 +80,7 @@
 <div class="copy"><small>✦ &nbsp; FIRMDEX &nbsp; / &nbsp; 기업 탐험</small>
 <h1>어떤 회사가 궁금하세요?</h1>
 <p>전국 {meta?meta.total.toLocaleString('ko')+'개 ':''}사업장의 규모와 추정 연봉을 한눈에.</p>
-<form action="/search/"><Search color="#12866e"/><input aria-label="기업명" name="q" placeholder="회사 이름으로 검색" bind:value={q} oninput={()=>search()} /><button>검색</button></form></div>
+<form action={base+"/search/"}>{#each Object.entries({g,n,r,p}) as [key,value]}<input type="hidden" name={key} {value}/>{/each}<Search color="#12866e"/><input aria-label="기업명" name="q" disabled={!meta} placeholder="회사 이름으로 검색" bind:value={q} oninput={()=>search()} /><button>검색</button></form></div>
 </section>
 {#if meta}
 <div class="filters">
@@ -86,12 +88,12 @@
 <select aria-label="지역" bind:value={r} onchange={()=>search()}><option value="">전국</option>{#each meta.regions as x,i}<option value={String(i)}>{x}</option>{/each}</select>
 <select aria-label="가입자 규모" bind:value={n} onchange={()=>search()}><option value="">가입자 규모</option>{#each [10,30,100,300,1000] as x}<option value={String(x)}>{x}명 이상</option>{/each}</select>
 <select aria-label="추정 연봉" bind:value={p} onchange={()=>search()}><option value="">추정 연봉</option>{#each [30,40,50,60,70] as x}<option value={String(x)}>{x*100}만원 이상</option>{/each}</select>
-{#if active}<a href="/">초기화</a>{/if}
+{#if active}<a href={base+'/'}>초기화</a>{/if}
 </div>
 {#if !active}
 <div class="heading"><h2><Compass/>오늘의 발견</h2><button onclick={()=>start=(start+4)%116}><Shuffle size={16}/>다시 뽑기</button></div>
 {@render grid(meta.featured.slice(start,start+4))}
-<h2>업종별 탐험</h2><div class="industries">{#each meta.labels as x,i}<a href={'/search/?g='+i}><Building g={i}/>{x}</a>{/each}</div>
+<h2>업종별 탐험</h2><div class="industries">{#each meta.labels as x,i}<a href={base+'/search/?g='+i}><Building g={i}/>{x}</a>{/each}</div>
 {#if recent.length}<h2>최근 본 사업장</h2>{@render grid(recent)}{/if}
 {:else}<h2>검색 결과</h2>{@render grid(items)}
 {#if more}<button onclick={()=>{limit+=24;search(true)}}>더 보기</button>{/if}
@@ -113,25 +115,25 @@
 <section class="detail"><div class="picture">{@render art(a)}</div><small>{meta.regions[a[2]]} {a[3]} · {ind||'기타'}</small><h2>{a[1]}</h2>
 <div class="actions">{@render actions(a)}</div>
 <div class="line">추정 평균 연봉<strong>{money(a[6])}</strong></div>
-{#if a[7]}<p>소득 상한에 가까워 실제보다 낮을 수 있어요.</p>{/if}
+
 <div class="line">국민연금 가입자<strong>{count(a[5])}</strong></div>
-{#if rank}<p>{meta.labels[a[4]]} 업종의 유사 규모 {total.toLocaleString()}곳 중 추정 연봉 상위 {rank}%</p>{/if}
+<div>{#if a[7]}<p>소득 상한에 가까워 실제보다 낮을 수 있어요.</p>{/if}{#if rank}<p>{meta.labels[a[4]]} 업종의 유사 규모 {total.toLocaleString()}곳 중 추정 연봉 상위 {rank}%</p>{/if}
 {#if hist.length}
 <h3>가입자 추이</h3>
 <p>{meta.months[12]} ~ {meta.months[0]} · 단위 명</p>
 <div class="bars">{#each [a[5],...hist].reverse() as v,i}<div title={meta.months[12-i]+': '+(v||'자료 없음')} style:height={(v||0)*100/Math.max(a[5],...hist)+'%'}></div>{/each}</div>
 <p>{hist[11]?'전년 동월 대비 '+((a[5]/hist[11]-1)*100).toFixed(1)+'%':'전년 비교 자료 없음'}</p>
 <details><summary>월별 가입자 수</summary>{#each [a[5],...hist] as v,i}<div class="line">{meta.months[i]}<strong>{v?count(v):'–'}</strong></div>{/each}</details>
-{:else}<p>10명 미만은 급여와 이력을 공개하지 않습니다.</p>{/if}
+{:else}<p>10명 미만은 급여와 이력을 공개하지 않습니다.</p>{/if}</div>
 </section>
 {/each}
 </div>
-<p>국민연금 추정치로 실제 급여와 직원 수는 다를 수 있습니다. <a href="/about/">산식 보기</a></p>
+<p>국민연금 추정치로 실제 급여와 직원 수는 다를 수 있습니다. <a href={base+'/about/'}>산식 보기</a></p>
 {#if details.length===2}<button onclick={async()=>{try{await navigator.clipboard.writeText(location.href);notice='주소를 복사했습니다.'}catch{notice='브라우저 주소를 복사하세요.'}}}>비교 주소 복사</button>{/if}
 {/if}
-{#if msg&&(!meta||active||page)}<p role="status">{msg} <a href="/">처음으로</a> <button onclick={()=>location.reload()}>다시 시도</button></p>{/if}
+{#if msg&&(!meta||active||page)}<p role="status">{msg} <a href={base+'/'}>처음으로</a> <button onclick={()=>location.reload()}>다시 시도</button></p>{/if}
 {#if notice}<p role="status">{notice}</p>{/if}
-<footer>기업도감 · Firmdex &nbsp; | &nbsp; 국민연금공단 {meta?.months[0]||''} 기준 · 실제 지급액과 다를 수 있습니다. <a href="/about/">출처와 산식</a></footer>
+<footer><a href={base+'/explore/'}>지역 및 업종 색인</a> · 기업도감 · Firmdex &nbsp; | &nbsp; 국민연금공단 {meta?.months[0]||''} 기준 · 실제 지급액과 다를 수 있습니다. <a href={base+'/about/'}>출처와 산식</a></footer>
 </main>
-{#if pair.length&&page!=='compare'}<aside><a href={pair.length===2?'/compare/?a='+pair[0]+'&b='+pair[1]:'/'}><Scale size={18}/>{pair.length===2?'두 곳 비교하기':'비교할 한 곳 더 선택'} <ArrowRight size={18}/></a><button onclick={()=>{pair=[];store('pair',[])}}>취소</button></aside>{/if}
+{#if pair.length&&page!=='compare'}<aside><a href={pair.length===2?base+'/compare/?a='+pair[0]+'&b='+pair[1]:base+'/'}><Scale size={18}/>{pair.length===2?'두 곳 비교하기':'비교할 한 곳 더 선택'} <ArrowRight size={18}/></a><button onclick={()=>{pair=[];store('pair',[])}}>취소</button></aside>{/if}
 </div>

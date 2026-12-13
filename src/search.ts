@@ -9,7 +9,7 @@ self.onmessage=async({data:{q,g,r,n,p,total,limit}})=>{
  const bucket=(s.charCodeAt(0)*31+s.charCodeAt(1))%2048
  try{
  for(let i=0;i<Math.ceil(total/2000);i++){
- const res=await fetch('/data/'+(s?'s'+bucket:'b'+i)+'.json',{signal:ctl.signal})
+ const res=await fetch((import.meta.env.VITE_PREFIX||'')+'/data/'+(s?'s'+bucket:'b'+i)+'.json',{signal:ctl.signal})
  if(!res.ok)throw Error()
  for(const row of await res.json()){
  const [id,name,area,,group,count,pay]=row
