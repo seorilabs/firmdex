@@ -1,0 +1,1 @@
+{"schemaVersion":1,"level":"L3","baseline":null,"changedFeatures":["atlas","search","compare","collection","source"],"environments":["dev"],"redesign":true,"foundationRerun":false,"floorOverrides":[],"release":{"markets":["web"],"until":"public"}}
