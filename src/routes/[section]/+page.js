@@ -1,1 +1,4 @@
-export const entries=()=>['company','compare','collection','about','search'].map(section=>({section}))
+export const entries = () =>
+  ["company", "compare", "collection", "about", "search"].map((section) => ({
+    section,
+  }));

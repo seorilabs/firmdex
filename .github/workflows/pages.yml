@@ -1,0 +1,55 @@
+name: Pages
+on:
+  workflow_run:
+    workflows: [Atlas]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+concurrency: firmdex-pages
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: seorilabs/.github
+          path: policy
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify approved revision and browser run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo seorilabs/firmdex --pattern development-evidence.web.before-deploy.json
+          python3 scripts/refresh.py
+          npm ci --prefix policy --ignore-scripts
+          node policy/scripts/release/verify-development-evidence.mjs --file current.json --repo seorilabs/firmdex --sha "$GITHUB_SHA" --target web --phase before-deploy
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: payload
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: github-pages
+          path: payload/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/deploy-pages@v5

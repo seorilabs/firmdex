@@ -23,7 +23,11 @@ for i,path in enumerate(files):
     가입자수::integer n {', 사업장명 nm, 사업장지번상세주소 addr, 사업장업종코드명 industry, 당월고지금액::bigint amount' if not i else ''}
     from raw where "사업장가입상태코드 1 등록 2 탈퇴"='1' and 적용일자<>'' and 고객법정동주소코드<>''
     qualify count(*) over(partition by id)=1""")
-    assert db.execute(f'select count(*) from t{i}').fetchone()[0]>400000
+    count=db.execute(f'select count(*) from t{i}').fetchone()[0]
+    raw_count=db.execute('select count(*) from raw where "사업장가입상태코드 1 등록 2 탈퇴"=1').fetchone()[0]
+    assert count>400000 and count>raw_count*.99
+    if i==0:current=count
+    if i==1:assert current>=count*.9
 groups=['게임','소프트웨어|정보|컴퓨터|통신|프로그래밍','금융|보험|은행|투자|증권','의약|병원|의원|의료|약국|바이오','교육|학원|학교','제조|가공|생산','건설|공사|건축|부동산','운송|운수|물류|운수|화물','판매|도매|소매|유통','음식|식당|숙박|커피|한식','문화|예술|공연|영화|스포츠']
 labels='게임 IT 금융 의료 교육 제조 건설 운송 유통 외식 문화 기타'.split()
 def classify(s):return next((i for i,g in enumerate(groups) if re.search(g,s)),11)

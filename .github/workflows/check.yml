@@ -1,0 +1,51 @@
+name: Atlas
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '24 8 20-31 * *'
+permissions:
+  contents: read
+  pages: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: |
+          npm ci
+          pip install -r requirements.txt
+          python scripts/test_data.py
+          python scripts/download.py
+          python scripts/build.py
+      - name: Select site path
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prefix=/firmdex
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            cname=$(gh api repos/seorilabs/firmdex/pages --jq '.cname // ""')
+            if [ "$cname" = firmdex.seorilabs.com ]; then prefix=""; fi
+          fi
+          echo "VITE_PREFIX=$prefix" >> "$GITHUB_ENV"
+      - run: |
+          npm run build
+          npx playwright install --with-deps chromium
+          mkdir -p .cache/site
+          ln -s "$PWD/build" ".cache/site${VITE_PREFIX:-/root}"
+          root=.cache/site
+          if [ -z "$VITE_PREFIX" ]; then root=build; fi
+          python -m http.server 4123 --bind 127.0.0.1 --directory "$root" &
+          node scripts/e2e.mjs
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: build
