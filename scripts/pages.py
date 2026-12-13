@@ -28,3 +28,10 @@ for key,field,title in [('g',4,'업종별'),('r',2,'지역별')]:
         page(slug,label+' 사업장',f'<p>도감에 등록된 사업장 {len(subset):,}곳</p>{sample}<p><a href="{base}/search/?{key}={i}">전체 탐색</a></p>')
 page('','지역 및 업종 색인',links)
 assert sum(f.stat().st_size for f in build.rglob('*') if f.is_file())<700000000
+# 월중 정정도 감지한다. 생성 시각과 파일 시스템 순서에 의존하지 않는다.
+import hashlib
+digest=hashlib.sha256()
+for file in sorted(data.glob('*.json')):
+    digest.update(file.name.encode())
+    digest.update(hashlib.sha256(file.read_bytes()).digest())
+(build/'dataset.sha256').write_text(digest.hexdigest()+'\n')
