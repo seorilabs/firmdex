@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "v1.0.0",
+  "changedFeatures": [
+    "atlas",
+    "search",
+    "source",
+    "regions",
+    "rankings",
+    "disclosures",
+    "ads"
+  ],
+  "environments": [
+    "dev"
+  ],
+  "redesign": true,
+  "foundationRerun": false,
+  "floorOverrides": [],
+  "release": {
+    "markets": [
+      "web"
+    ],
+    "until": "public"
+  }
+}
