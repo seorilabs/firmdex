@@ -75,5 +75,6 @@ size=sum(p.stat().st_size for p in out.iterdir())
 print(size)
 assert size<680000000
 target=Path('static/data')
+target.parent.mkdir(parents=True,exist_ok=True)
 if target.exists():shutil.rmtree(target)
 out.rename(target)
