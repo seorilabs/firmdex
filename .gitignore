@@ -1,0 +1,11 @@
+.serena/
+.venv/
+.cache/
+node_modules/
+build/
+.svelte-kit/
+static/data/
+.env*
+*.csv
+__pycache__/
+.DS_Store
