@@ -193,6 +193,9 @@
     align-items: center;
     gap: 6px;
   }
+  .pick {
+    flex-wrap: wrap;
+  }
   .pick strong,
   .pick h2 {
     margin: 0 auto 0 0;
@@ -210,7 +213,7 @@
   }
   .result {
     display: grid;
-    grid-template-columns: 21px 1fr auto;
+    grid-template-columns: 1.3em minmax(0, 1fr) auto;
     gap: 8px;
     border-bottom: 1px solid #edf0f4;
     padding: 13px 0;
@@ -233,11 +236,12 @@
       padding: 14px;
     }
     .tiles {
-      grid-template-rows: repeat(7, 38px);
+      grid-template-rows: repeat(7, minmax(44px, auto));
       gap: 5px;
     }
     .tiles button {
-      min-height: 0;
+      min-height: 44px;
+      line-height: 1.25;
       font-size: 13px;
     }
     .result,

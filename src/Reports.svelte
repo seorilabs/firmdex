@@ -7,9 +7,11 @@
       .replace(/주식회사|\(주\)|\s/g, "")
       .toLowerCase();
   let matches = $derived(
-    reports.filter((f) =>
-      [f.name, ...f.aliases].some((a) => norm(a).includes(norm(query))),
-    ),
+    query && !norm(query)
+      ? []
+      : reports.filter((f) =>
+          [f.name, ...f.aliases].some((a) => norm(a).includes(norm(query))),
+        ),
   );
   let f = $derived(
     detail
