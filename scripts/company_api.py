@@ -163,6 +163,11 @@ def compare(api, reports):
     for report in reports:
         name = report["name"] if report["name"] == "카카오" else report["aliases"][0]
         total, raw = api.page("outline", 1, corpNm=name)
+        check(0 < total <= 10000 and len(raw) == min(total, 1000))
+        for num in range(2, (total + 999) // 1000 + 1):
+            count, extra = api.page("outline", num, corpNm=name)
+            check(count == total and len(extra) == min(1000, total - len(raw)))
+            raw.extend(extra)
         check(total == len(raw))
         rows = [
             normalize("outline", r)

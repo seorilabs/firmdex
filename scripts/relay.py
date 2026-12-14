@@ -173,9 +173,13 @@ def run(publish):
     if TODAY - date.fromisoformat(last) > timedelta(days=1):
         raise OSError("late backup")
     meta = read_manifest(NAS / (last + ".age"), IDENTITY, AGE)
-    if state.get("verified") != last[:7]:
+    if state.get("verified") != last[:7] or (
+        meta["summary"] and not state.get("complete_restore")
+    ):
         print("recovery verified", restore(meta, NAS / "objects", IDENTITY, AGE))
         state["verified"] = last[:7]
+        if meta["summary"]:
+            state["complete_restore"] = True
     rotate()
     summary = meta["summary"]
     if publish and summary is not None and summary != state.get("published"):

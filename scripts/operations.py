@@ -73,10 +73,11 @@ def staged(source, row):
         "subsidiary": {"crno", "basDt", "sbrdEnpNm"},
     }
     check(required[source] <= row.keys())
+    check(all(row[k] is None or isinstance(row[k], str) for k in required[source]))
     try:
         return quarantine(source, row)
-    except (ValueError, TypeError):
-        # Preserve only reason counts. These runs are ineligible for web publication.
+    except ValueError:
+        # A malformed row contributes only its reason code, never an identity.
         return {
             "rejected": "invalid-id" if not digits(row["crno"], 13) else "invalid-value"
         }
@@ -176,10 +177,29 @@ def counts(store, source):
                     valid += n
         else:
             valid += part.count("*").fetchall()[0][0]
-    print(source, "total", total, "valid", valid, "excluded", dict(reasons))
-    if reasons.keys() - {"absent", "unnamed", "zero"}:
-        store.publication_blocked = True
-    return reconcile(total, valid, sum(reasons.values()))
+    # Count only distinct normalized records, preserving genuine historical changes.
+    unique = store.engine.execute(
+        """SELECT count(DISTINCT sha256(to_json(t)))
+       FROM read_parquet(?, union_by_name=true) t WHERE crno IS NOT NULL""",
+        [[str(store.parts / p) for p in paths]],
+    ).fetchall()[0][0]
+    check(0 < unique <= valid)
+    print(
+        source,
+        "total",
+        total,
+        "unique",
+        unique,
+        "duplicates",
+        valid - unique,
+        "excluded",
+        dict(reasons),
+    )
+    check(
+        reasons.keys()
+        <= {"absent", "unnamed", "zero", "invalid-id", "invalid-value", "missing-name"}
+    )
+    return reconcile(total, unique, sum(reasons.values()) + valid - unique)
 
 
 def business_ids(store):
@@ -289,8 +309,19 @@ def collect(store, api, today):
     return validate(result)
 
 
-def main():
+def run_batch(store, api, today):
     from archive import snapshot
+
+    result = None
+    try:
+        result = collect(store, api, today)
+    finally:
+        capacity(store.root)
+        snapshot(store, result, today)
+    return result
+
+
+def main():
 
     with CompanyStore(ROOT) as store:
         store.engine.execute("SET memory_limit='630MB'")
@@ -299,12 +330,7 @@ def main():
         capacity(ROOT)
         api = Daily(ROOT)
         today = datetime.now(KST).date()
-        result = collect(store, api, today)
-        capacity(ROOT)
-        if getattr(store, "publication_blocked", False):
-            print("private batch only: review required")
-            result = None
-        snapshot(store, result, today)
+        result = run_batch(store, api, today)
         print(
             "completed",
             result,

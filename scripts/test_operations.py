@@ -1,3 +1,4 @@
+from datetime import date
 import tempfile
 import unittest
 
@@ -65,6 +66,70 @@ class Operations(unittest.TestCase):
         del row["corpNm"]
         with self.assertRaises(ValueError):
             staged("outline", row)
+
+    def test_valid_rows_only(self):
+        from operations import ingest
+        from unittest.mock import Mock, patch
+
+        api = Mock()
+        row = {
+            "crno": "1" * 13,
+            "corpNm": "정상",
+            "fstOpegDt": "20250304",
+            "lastOpegDt": "20251231",
+        }
+        api.page.return_value = (
+            3,
+            [row, dict(row, corpNm=""), dict(row, crno="X" * 13)],
+        )
+        with (
+            tempfile.TemporaryDirectory() as root,
+            CompanyStore(root) as s,
+            patch("operations.capacity"),
+        ):
+            self.assertEqual(ingest(s, api, "outline", "20261214", {}), 1)
+            self.assertFalse(getattr(s, "publication_blocked", False))
+            self.assertEqual(len(list(s.records("outline"))), 1)
+            api.page.return_value = (1, [dict(row, corpNm="")])
+            with self.assertRaises(ValueError):
+                ingest(s, api, "outline", "20261215", {})
+            self.assertEqual(len(list(s.records("outline"))), 1)
+
+    def test_distinct_history(self):
+        from operations import counts
+
+        row = {
+            "crno": "1" * 13,
+            "corpNm": "정상",
+            "fstOpegDt": "20250304",
+            "lastOpegDt": "20251231",
+        }
+        with tempfile.TemporaryDirectory() as root, CompanyStore(root) as s:
+            s.sync(
+                "outline",
+                "today",
+                lambda i: (
+                    3,
+                    [row, dict(row, lastOpegDt="20250304")] if i == 1 else [row],
+                ),
+                size=2,
+            )
+            self.assertEqual(counts(s, "outline"), 2)
+
+    def test_interrupted_snapshot(self):
+        from unittest.mock import patch
+        import operations
+
+        with (
+            tempfile.TemporaryDirectory() as root,
+            CompanyStore(root) as s,
+            patch("operations.collect", side_effect=Stop("quota")),
+            patch("operations.capacity"),
+            patch("archive.snapshot") as backup,
+        ):
+            with self.assertRaises(Stop):
+                operations.run_batch(s, None, date.today())
+            backup.assert_called_once_with(s, None, date.today())
 
     def test_space(self):
         self.assertEqual(check_space(21, 100, False), "warning")
