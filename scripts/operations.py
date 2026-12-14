@@ -66,6 +66,22 @@ def quarantine(source, row):
     return normalize(source, row)
 
 
+def staged(source, row):
+    required = {
+        "outline": {"crno", "corpNm", "fstOpegDt", "lastOpegDt"},
+        "affiliate": {"crno", "basDt", "afilCmpyNm", "afilCmpyCrno"},
+        "subsidiary": {"crno", "basDt", "sbrdEnpNm"},
+    }
+    check(required[source] <= row.keys())
+    try:
+        return quarantine(source, row)
+    except (ValueError, TypeError):
+        # Preserve only reason counts. These runs are ineligible for web publication.
+        return {
+            "rejected": "invalid-id" if not digits(row["crno"], 13) else "invalid-value"
+        }
+
+
 def reconcile(total, valid, bad):
     check(total == valid + bad and valid > 0)
     return valid
@@ -134,7 +150,7 @@ def ingest(store, api, source, stamp, filters):
                     pending[n] = pool.submit(api.page, source, n, **filters)
             return result
 
-        store.sync(source, stamp, fetch, transform=quarantine)
+        store.sync(source, stamp, fetch, transform=staged)
     return counts(store, source)
 
 

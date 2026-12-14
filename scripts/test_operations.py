@@ -52,6 +52,20 @@ class Operations(unittest.TestCase):
         with self.assertRaises(ValueError):
             quarantine("outline", row)
 
+    def test_pending_format(self):
+        from operations import staged
+
+        row = {
+            "crno": "X" * 13,
+            "corpNm": "mock",
+            "fstOpegDt": "20250304",
+            "lastOpegDt": "20251231",
+        }
+        self.assertEqual(staged("outline", row), {"rejected": "invalid-id"})
+        del row["corpNm"]
+        with self.assertRaises(ValueError):
+            staged("outline", row)
+
     def test_space(self):
         self.assertEqual(check_space(21, 100, False), "warning")
         for used, free, history in [(28, 100, True), (30, 100, False), (1, 49, False)]:
