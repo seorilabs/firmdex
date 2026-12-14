@@ -43,6 +43,7 @@ try {
     await expect(page).toHaveTitle(/삼성전자/);
     await page.getByText("수집", { exact: true }).click();
     await page.goto(base + "/collection/");
+    await expect(first).toContainText("삼성전자");
     await page.reload();
     await expect(first).toContainText("삼성전자");
     await page.goto(base + "/");
@@ -53,6 +54,7 @@ try {
         .getByText("비교", { exact: true })
         .click();
     await page.locator("aside a").click();
+    await expect(page.locator(".detail")).toHaveCount(2);
     await page.reload();
     await expect(page.locator(".detail")).toHaveCount(2);
     expect(
@@ -97,6 +99,7 @@ try {
       "collection/",
     ]) {
       await page.goto(base + "/" + path);
+      if (path === "collection/") await expect(first).toContainText("삼성전자");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
         "content",
         "noindex",
