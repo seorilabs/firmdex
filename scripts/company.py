@@ -52,24 +52,37 @@ def normalize(source, raw):
     )
 
 
+def project(source, row, sample_only):
+    try:
+        return normalize(source, row)
+    except (ValueError, TypeError, KeyError):
+        if not sample_only:
+            raise
+        # Keep a countable placeholder in the private sample, never the raw row.
+        return {"rejected": True}
+
+
 def links(rows):
     """Only link an unambiguous newest record. Never fall back to a name."""
     newest = {}
-    ambiguous = set()
+    conflicts = {}
     for row in rows:
         key = row["crno"]
         old = newest.get(key)
         if old is None or old["end"] < row["end"]:
             newest[key] = row
-            ambiguous.discard(key)
+            conflicts.pop(key, None)
         elif old["end"] == row["end"] and old != row:
-            ambiguous.add(key)
+            conflicts.setdefault(key, []).append(row)
     biz = Counter(r["bzno"] for r in newest.values())
     dart = Counter(r["dart"] for r in newest.values())
+    for alternatives in conflicts.values():
+        biz.update(row["bzno"] for row in alternatives)
+        dart.update(row["dart"] for row in alternatives)
     return [
         r
         for k, r in newest.items()
-        if k not in ambiguous
+        if k not in conflicts
         and r["bzno"]
         and r["dart"]
         and biz[r["bzno"]] == dart[r["dart"]] == 1
@@ -96,10 +109,20 @@ def status_rows(ids, data, asof):
 class CompanyStore(Store):
     def __enter__(self):
         super().__enter__()
+        known = {path for (path,) in self.db.execute("SELECT path FROM files")}
+        for path in self.parts.iterdir():
+            if (
+                re.fullmatch(
+                    r"(outline|affiliate|subsidiary|status)-[a-f0-9]{64}\.(partial|parquet)",
+                    path.name,
+                )
+                and path.name not in known
+            ):
+                path.unlink()
         self.db.executescript("""
           CREATE TABLE IF NOT EXISTS batches(
-            id INTEGER PRIMARY KEY,source TEXT,run TEXT,done INTEGER DEFAULT 0,
-            UNIQUE(source,run));
+            id INTEGER PRIMARY KEY,source TEXT,run TEXT,sample INTEGER,size INTEGER,done INTEGER DEFAULT 0,
+            UNIQUE(source,run,sample));
           CREATE TABLE IF NOT EXISTS pages(
             batch INTEGER,num INTEGER,total INTEGER,path TEXT,
             PRIMARY KEY(batch,num), UNIQUE(batch,path));
@@ -111,18 +134,26 @@ class CompanyStore(Store):
         check(source in ("outline", "affiliate", "subsidiary", "status") and size > 0)
         with self.db:
             self.db.execute(
-                "INSERT OR IGNORE INTO batches(source,run) VALUES (?,?)", (source, run)
+                "INSERT OR IGNORE INTO batches(source,run,sample,size) VALUES (?,?,?,?)",
+                (source, run, sample_only, size),
             )
-        batch, done = self.db.execute(
-            "SELECT id,done FROM batches WHERE source=? AND run=?", (source, run)
+        batch, done, original_size = self.db.execute(
+            "SELECT id,done,size FROM batches WHERE source=? AND run=? AND sample=?",
+            (source, run, sample_only),
         ).fetchone()
+        check(size == original_size)
         if done:
             return True
 
         def read(num):
             total, raw = fetch(num)
             check(total > 0 and len(raw) == min(size, total - (num - 1) * size) and raw)
-            rows = raw if source == "status" else [normalize(source, r) for r in raw]
+            rows = (
+                raw
+                if source == "status"
+                else [project(source, r, sample_only) for r in raw]
+            )
+            check(any(not r.get("rejected") for r in rows))
             check(
                 source != "status"
                 or all(set(r) == {"bzno", "status", "asof", "closed"} for r in rows)
@@ -195,6 +226,17 @@ class CompanyStore(Store):
             with self.db:
                 self.db.execute("DELETE FROM pages WHERE batch=?", (batch,))
             raise
+
+    def rejected(self, source):
+        total = 0
+        for (path,) in self.db.execute(
+            "SELECT path FROM pages JOIN batches ON batch=id WHERE source=? AND sample=1",
+            (source,),
+        ):
+            part = self.engine.read_parquet(str(self.parts / path))
+            if "rejected" in part.columns:
+                total += part.filter("rejected=true").count("*").fetchall()[0][0]
+        return total
 
     def active(self, source):
         return [

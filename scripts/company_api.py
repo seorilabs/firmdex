@@ -197,13 +197,15 @@ def live(store, api):
             (source,),
         ).fetchone()[0]
         check(pages == 2)
-        print(source, "sample pages", pages, flush=True)
+        rejected = store.rejected(source)
+        print(source, "sample pages", pages, "rejected", rejected, flush=True)
     print("checking reports", flush=True)
     selected = compare(api, sample())
     check(len(selected) == 4)
     numbers = [r["bzno"] for r in selected]
     rows = api.statuses(numbers, asof)
     store.sync("status", asof, lambda n: (len(rows), rows), size=100, sample_only=True)
+    check(all(r["status"] != "unknown" for r in rows))
     print("reports matched", len(selected), "status rows", len(rows), flush=True)
     month, key, rows = api.pension()
     store.pension(month, key, rows)
@@ -239,7 +241,12 @@ def main():
         CompanyStore.restore(root / "snapshot", root / "restored")
         with CompanyStore(root / "restored") as restored:
             check(fingerprint(restored) == before)
-            print("restore verified", before, "complete rows", restored.summary())
+            print("restore verified", before)
+            if args.live_sample:
+                check(not any(restored.summary().values()))
+                print("sample only, no company data published")
+            else:
+                print("complete rows", restored.summary())
 
 
 if __name__ == "__main__":

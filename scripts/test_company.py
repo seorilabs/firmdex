@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from collector import Stop, encode
 from company import CompanyStore, demo, links, normalize, pension_rows, status_rows
-from company_api import Api, source_page
+from company_api import Api, compare, source_page
 
 
 def corp(i):
@@ -51,6 +51,16 @@ class CompanyTest(unittest.TestCase):
                 )
             self.assertEqual(self.s.active("outline"), old)
 
+    def test_quarantine(self):
+        def fetch(n):
+            return 2, [corp(1), dict(corp(2), crno="0" * 13)]
+
+        with self.assertRaises(ValueError):
+            self.s.sync("outline", "incomplete", fetch)
+        self.assertFalse(self.s.sync("outline", "sample", fetch, sample_only=True))
+        self.assertEqual(self.s.active("outline"), [])
+        self.assertEqual(self.s.rejected("outline"), 1)
+
     def test_resume(self):
         def fail(n):
             if n == 2:
@@ -93,6 +103,39 @@ class CompanyTest(unittest.TestCase):
         )
         self.assertNotIn("sensitive", encode(sub))
         self.assertNotIn("child", sub)
+
+    def test_conflicting_alias(self):
+        a, b = [normalize("outline", corp(i)) for i in [1, 2]]
+        self.assertEqual(links([a, dict(a, bzno=b["bzno"]), b]), [])
+
+    def test_same_day_sample_isolation(self):
+        def preview(n):
+            return 3, [corp(n)]
+
+        self.s.sync("outline", "same", preview, size=1, limit=2, sample_only=True)
+        self.s.sync(
+            "outline", "same", lambda n: (3, [corp(4) if n == 1 else corp(n)]), size=1
+        )
+        self.assertEqual(
+            [r["crno"] for r in self.s.records("outline")],
+            [corp(i)["crno"] for i in [4, 2, 3]],
+        )
+
+    def test_report_match(self):
+        api = Api("not-a-key", 1)
+        report = {
+            "name": "테스트",
+            "aliases": ["동명"],
+            "id": "00000001",
+            "employees": 10,
+            "salary": 42,
+        }
+        latest = dict(corp(1), enpPn1AvgSlryAmt="42000000")
+        older = dict(corp(1), lastOpegDt="20250331")
+        with patch.object(api, "page", return_value=(3, [latest, older, corp(2)])):
+            self.assertEqual(compare(api, [report])[0]["crno"], corp(1)["crno"])
+            with self.assertRaises(ValueError):
+                compare(api, [dict(report, salary=43)])
 
     def test_nts(self):
         ids = [corp(i)["bzno"] for i in [1, 2]]
