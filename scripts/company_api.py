@@ -57,10 +57,14 @@ class Api:
         self.left = budget
         self.context = ssl.create_default_context(cafile=certifi.where())
 
+    def charge(self, url):
+        """Override for a persistent provider budget."""
+
     def read(self, url, body=None):
         def once():
             if not self.left:
                 raise Stop("quota")
+            self.charge(url)
             self.left -= 1
             try:
                 req = Request(
@@ -111,7 +115,9 @@ class Api:
         page = self.read(PORTAL + "data/15083277/fileData.do").decode()
         hit = re.search(r"fn_fileDataDown\('15083277', '(uddi:[\w-]+)'", page)
         check(hit)
-        key = hit[1]
+        return self.pension_file(hit[1])
+
+    def pension_file(self, key):
         query = urlencode(
             {
                 "publicDataPk": 15083277,

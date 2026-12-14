@@ -129,7 +129,17 @@ class CompanyStore(Store):
         """)
         return self
 
-    def sync(self, source, run, fetch, *, size=1000, limit=None, sample_only=False):
+    def sync(
+        self,
+        source,
+        run,
+        fetch,
+        *,
+        size=1000,
+        limit=None,
+        sample_only=False,
+        transform=None,
+    ):
         """fetch(page) returns total and rows. Resume only after rechecking the boundary."""
         check(source in ("outline", "affiliate", "subsidiary", "status") and size > 0)
         with self.db:
@@ -151,7 +161,12 @@ class CompanyStore(Store):
             rows = (
                 raw
                 if source == "status"
-                else [project(source, r, sample_only) for r in raw]
+                else [
+                    transform(source, r)
+                    if transform
+                    else project(source, r, sample_only)
+                    for r in raw
+                ]
             )
             check(any(not r.get("rejected") for r in rows))
             check(
@@ -253,7 +268,9 @@ class CompanyStore(Store):
             part = self.engine.read_parquet(str(self.parts / name))
             columns = part.columns
             for values in part.fetchall():
-                yield dict(zip(columns, values, strict=True))
+                row = dict(zip(columns, values, strict=True))
+                if not row.pop("rejected", None):
+                    yield row
 
     def summary(self):
         return {
