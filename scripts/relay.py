@@ -67,7 +67,14 @@ def save_verified(dest, data, digest):
     tmp = Path(f.name)
     try:
         check(checksum(tmp) == digest)
-        tmp.replace(dest)
+        try:
+            tmp.replace(dest)
+        except OSError:
+            # SMB can remove the target before reporting a failed replacement.
+            if dest.exists() or not tmp.is_file():
+                raise
+            tmp.rename(dest)
+        check(checksum(dest) == digest)
     finally:
         tmp.unlink(missing_ok=True)
 

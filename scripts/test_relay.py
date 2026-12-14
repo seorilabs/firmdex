@@ -32,6 +32,21 @@ class RelayTest(unittest.TestCase):
         )
         self.assertNotIn(stamps[-1], keep)
 
+    def test_smb_removed_destination_before_rename_failure(self):
+        def fail(source, target):
+            target.unlink()
+            raise OSError(83, "Device error")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "entry.age"
+            dest.write_bytes(b"old")
+            src = Path(tmp) / "input"
+            src.write_bytes(b"new")
+            with patch.object(Path, "replace", fail):
+                save_verified(dest, src.read_bytes(), checksum(src))
+            self.assertEqual(dest.read_bytes(), b"new")
+            self.assertEqual(set(Path(tmp).iterdir()), {src, dest})
+
     def test_resend(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "entry.age"
