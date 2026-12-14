@@ -63,6 +63,10 @@ class Operations(unittest.TestCase):
             "lastOpegDt": "20251231",
         }
         self.assertEqual(staged("outline", row), {"rejected": "invalid-id"})
+        self.assertEqual(
+            staged("outline", dict(row, crno=1234567890123)),
+            {"rejected": "invalid-value"},
+        )
         del row["corpNm"]
         with self.assertRaises(ValueError):
             staged("outline", row)
@@ -88,7 +92,7 @@ class Operations(unittest.TestCase):
             patch("operations.capacity"),
         ):
             self.assertEqual(ingest(s, api, "outline", "20261214", {}), 1)
-            self.assertFalse(getattr(s, "publication_blocked", False))
+            self.assertEqual(s.summary()["outline"], 1)
             self.assertEqual(len(list(s.records("outline"))), 1)
             api.page.return_value = (1, [dict(row, corpNm="")])
             with self.assertRaises(ValueError):

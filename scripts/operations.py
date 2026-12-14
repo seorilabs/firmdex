@@ -73,8 +73,9 @@ def staged(source, row):
         "subsidiary": {"crno", "basDt", "sbrdEnpNm"},
     }
     check(required[source] <= row.keys())
-    check(all(row[k] is None or isinstance(row[k], str) for k in required[source]))
+    check(not any(isinstance(row[k], (list, dict)) for k in required[source]))
     try:
+        check(all(row[k] is None or isinstance(row[k], str) for k in required[source]))
         return quarantine(source, row)
     except ValueError:
         # A malformed row contributes only its reason code, never an identity.
