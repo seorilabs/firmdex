@@ -5,6 +5,8 @@ base=os.getenv('VITE_PREFIX','')
 build=Path('build')
 data=build/'data'
 meta=json.loads((data/'meta.json').read_text())
+from discovery import generate
+generate(data,meta)
 def page(path,title,html):
     dest=build/'explore'/path
     dest.mkdir(parents=True,exist_ok=True)

@@ -30,6 +30,26 @@
       "id": "source",
       "core": true,
       "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "regions",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "rankings",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "disclosures",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
+    },
+    {
+      "id": "ads",
+      "core": true,
+      "paths": ["src/**", "scripts/**"]
     }
   ]
 }

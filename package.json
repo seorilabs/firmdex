@@ -5,7 +5,8 @@
     "build": "vite build",
     "dev": "vite dev",
     "preview": "vite preview",
-    "postbuild": "python3 scripts/pages.py"
+    "postbuild": "python3 scripts/pages.py",
+    "predev": "python3 scripts/discovery.py"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.91.0",

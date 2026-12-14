@@ -12,6 +12,9 @@
   } from "@lucide/svelte";
   import Building from "../Building.svelte";
   import "./style.css";
+  import Ranking from "../Ranking.svelte";
+  import Reports from "../Reports.svelte";
+  import Advertising from "../Advertising.svelte";
   const base = import.meta.env.VITE_PREFIX || "";
   let meta: any = $state(),
     page = $state(""),
@@ -99,7 +102,22 @@
               ? ""
               : "검색 결과가 없어요.";
       };
-      worker.postMessage({ q: q.trim(), r, g, n, p, total: meta.total, limit });
+      worker.postMessage({
+        q: q.trim(),
+        areas:
+          r === ""
+            ? []
+            : Array.from(
+                meta.areas.find((x: any) => x.ids.includes(Number(r)))?.ids ?? [
+                  Number(r),
+                ],
+              ),
+        g,
+        n,
+        p,
+        total: meta.total,
+        limit,
+      });
     }, 200);
   }
   async function init() {
@@ -142,6 +160,10 @@
       q = params.get("q") || "";
       g = params.get("g") || "";
       r = params.get("r") || "";
+      if (r)
+        r = String(
+          meta.areas.find((a: any) => a.ids.includes(Number(r)))?.ids[0] ?? r,
+        );
       n = params.get("n") || "";
       p = params.get("p") || "";
       search();
@@ -237,8 +259,10 @@
       <a class="brand" href={base + "/"}>
         <i><BookOpen size={23} /></i>기업도감
       </a><a href={base + "/"}><Compass size={18} />탐색</a><a
-        href={base + "/collection/"}
+        href={base + "/ranking/"}
       >
+        지역 순위
+      </a><a href={base + "/collection/"}>
         <Bookmark size={18} />내 도감 {saved.length || ""}
       </a><a href={base + "/about/"} aria-label="데이터 안내">
         <Info size={20} />
@@ -286,11 +310,16 @@
               </option>{/each}
           </select>
           <select aria-label="지역" bind:value={r} onchange={() => search()}>
-            <option value="">전국</option>{#each meta.regions as x, i}<option
-                value={String(i)}
+            <option value="">전국</option>{#each meta.areas as a}<option
+                value={String(a.ids[0])}
               >
-                {x}
+                {a.name}
               </option>{/each}
+            {#if meta.regions.includes("미상")}<option
+                value={String(meta.regions.indexOf("미상"))}
+              >
+                미상
+              </option>{/if}
           </select>
           <select
             aria-label="가입자 규모"
@@ -326,6 +355,10 @@
             </button>
           </div>
           {@render grid(meta.featured.slice(start, start + 4))}
+          <a class="trip" href={base + "/ranking/"}>
+            <Compass />지역 탐험과 순위 <ArrowRight />
+          </a>
+          <Reports {base} />
           <h2>업종별 탐험</h2>
           <div class="industries">
             {#each meta.labels as x, i}<a href={base + "/search/?g=" + i}>
@@ -334,7 +367,8 @@
           </div>
           {#if recent.length}<h2>최근 본 사업장</h2>
             {@render grid(recent)}{/if}
-        {:else}<h2>검색 결과</h2>
+        {:else}{#if q.trim().length >= 2}<Reports {base} query={q} />{/if}
+          <h2>사업장 검색 결과</h2>
           {@render grid(items)}
           {#if more}<button
               onclick={() => {
@@ -346,6 +380,8 @@
             </button>{/if}
         {/if}
       {/if}
+    {:else if page === "ranking" && meta}<Ranking {meta} {base} />
+    {:else if page === "report"}<Reports {base} detail />
     {:else if page === "collection"}<h1>내 도감</h1>
       <p>이 브라우저에 수집한 사업장입니다.</p>
       {@render grid(items)}
@@ -378,6 +414,30 @@
           300~999명, 1,000명 이상)가 같은 곳 중 추정액이 유효하고 상한 부근을
           제외한 30곳 이상에서 해당 추정액 이상인 비율을 올림합니다. 명칭이나
           주소가 달라지거나 연결이 불확실한 달은 비웁니다.
+        </p>
+        <h2>기업 공시와 지역 순위</h2>
+        <p>
+          금융감독원 OpenDART 직원 현황과 사업보고서 원문을 확인한 4개 기업의
+          전사 평균 급여를 표시합니다. 사업장과 법인의 집계 범위가 다르므로
+          공시값을 국민연금 추정 순위에 합치지 않습니다.
+        </p>
+        <p>
+          지역 순위는 지표별 유효 표본 30곳 이상에서 상위 10곳을 표시합니다.
+          가입자 증가율은 전년 동월 대비 변화입니다. 같은 값에는 같은 순위를
+          부여합니다. 강원과 전북의 옛 명칭을 합산하며 지역 미상은 전국 순위에만
+          포함합니다.
+        </p>
+        <h2>광고와 개인정보</h2>
+        <p>
+          광고 기능을 운영하는 경우 사업장 상세 하단에서 동의한 뒤에만 Google
+          AdSense에 연결합니다. Google은 쿠키와 IP 주소, 기기 정보 등을 광고
+          제공과 측정에 이용할 수 있습니다. 선택은 이 브라우저에 저장하며 같은
+          위치에서 철회할 수 있습니다. 기존 쿠키는 브라우저에서 삭제할 수
+          있습니다. <a
+            href="https://policies.google.com/technologies/partner-sites"
+          >
+            Google의 정보 이용 안내
+          </a>
         </p>
         <h2>수집과 정정</h2>
         <p>
@@ -452,6 +512,7 @@
           산식 보기
         </a>
       </p>
+      {#if page === "company"}<Advertising />{/if}
       {#if details.length === 2}<button
           onclick={async () => {
             try {

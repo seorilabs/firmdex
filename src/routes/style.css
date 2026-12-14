@@ -523,3 +523,27 @@ summary {
 .compare .detail > *:nth-child(n + 7) {
   grid-column: 1;
 }
+.trip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0;
+  padding: 20px;
+  background: linear-gradient(120deg, #d9f4e4, #d9eefd);
+  border-radius: 16px;
+  font-size: 19px;
+  font-weight: 750;
+  color: #125c57;
+}
+.trip svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 420px) {
+  nav {
+    gap: 8px;
+    font-size: 13px;
+  }
+  nav a:nth-child(4) svg {
+    display: none;
+  }
+}
