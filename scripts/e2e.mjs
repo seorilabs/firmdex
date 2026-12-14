@@ -8,8 +8,9 @@ try {
     let adRequests = 0;
     let containers = 0;
     await page.route("https://www.googletagmanager.com/**", (route) => {
-      if (route.request().url().endsWith("gtm.js?id=GTM-MZMTZLKQ")) containers++;
-      return route.fulfill({ contentType: "application/javascript",body:"" });
+      if (route.request().url().endsWith("gtm.js?id=GTM-MZMTZLKQ"))
+        containers++;
+      return route.fulfill({ contentType: "application/javascript", body: "" });
     });
     await page.route("https://pagead2.googlesyndication.com/**", (route) => {
       adRequests++;
@@ -18,7 +19,9 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/");
     expect(containers).toBe(1);
-    expect(await page.evaluate(() => window.dataLayer[0][2].analytics_storage)).toBe("denied");
+    expect(
+      await page.evaluate(() => window.dataLayer[0][2].analytics_storage),
+    ).toBe("denied");
     await expect(page.locator("article")).toHaveCount(4);
     await page.getByLabel("기업명").fill("삼성전자");
     await page.getByLabel("가입자 규모").selectOption("1000");
@@ -28,6 +31,16 @@ try {
     await expect(first).toContainText("삼성전자");
     await first.locator("a").click();
     await expect(page.locator(".detail")).toContainText("가입자 추이");
+    const canonical = page.locator('link[rel="canonical"]');
+    const origin = base.replace(
+      "http://127.0.0.1:4123",
+      "https://firmdex.seorilabs.com",
+    );
+    await expect(canonical).toHaveAttribute(
+      "href",
+      page.url().replace(base, origin),
+    );
+    await expect(page).toHaveTitle(/삼성전자/);
     await page.getByText("수집", { exact: true }).click();
     await page.goto(base + "/collection/");
     await page.reload();
@@ -63,6 +76,41 @@ try {
     await page.locator(".firms a").first().click();
     await expect(page.locator(".about")).toContainText("14,600만원");
     await expect(page.locator(".about")).toContainText("연결 재무제표");
+    const report = page.url();
+    expect(report).toMatch(/\/report\/\d{8}\/$/);
+    const id = report.split("/").at(-2);
+    await expect(canonical).toHaveAttribute(
+      "href",
+      origin + "/report/" + id + "/",
+    );
+    await page.goto(base + "/report/?id=" + id);
+    await expect(page.locator(".about")).toContainText("14,600만원");
+    await expect(canonical).toHaveAttribute(
+      "href",
+      origin + "/report/" + id + "/",
+    );
+    for (const path of [
+      "report/?id=bad",
+      "company/?id=bad",
+      "search/?q=abc",
+      "compare/",
+      "collection/",
+    ]) {
+      await page.goto(base + "/" + path);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        "noindex",
+      );
+      await expect(canonical).toHaveCount(0);
+      await expect(
+        page.locator('script[type="application/ld+json"]'),
+      ).toHaveCount(0);
+    }
+    await page.goto(base + "/");
+    await expect(
+      page.locator('script[type="application/ld+json"]'),
+    ).toHaveCount(1);
+    await expect(canonical).toHaveAttribute("href", origin + "/");
     expect(adRequests).toBe(0);
     expect(errors).toEqual([]);
     await page.close();

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { MapPin, ArrowRight } from "@lucide/svelte";
-  let { meta, base } = $props();
+  let { meta, base, national } = $props();
   const layout = [
     ["인천", 1, 2],
     ["서울", 2, 2],
@@ -31,16 +30,17 @@
   let area = $state(""),
     group = $state(""),
     metric = $state(0),
-    tables: any = $state(null),
+    tables: any = $state(),
     failed = $state(false);
   let current = $derived(meta.areas.find((a: any) => a.name === area));
-  let result = $derived(tables?.[group]?.[metric]);
+  let result = $derived((area ? tables : national)?.[group]?.[metric]);
   let token = 0;
   async function choose(name: string) {
     area = name;
     tables = null;
     failed = false;
     const id = ++token;
+    if (!name) return;
     try {
       let res = await fetch(
         base + "/data/rank-" + (current?.ids[0] ?? "all") + ".json",
@@ -52,9 +52,6 @@
       if (id === token) failed = true;
     }
   }
-  onMount(() => {
-    choose("");
-  });
   const metrics = ["가입자 수", "가입자 증가율", "추정 평균 연봉"];
   function format(v: number) {
     return metric === 0

@@ -1,6 +1,6 @@
 <script lang="ts">
   import reports from "./reports.json";
-  let { base, query = "", detail = false } = $props();
+  let { base, query = "", detail = false, f = null } = $props();
   const norm = (s: string) =>
     s
       .normalize("NFKC")
@@ -12,13 +12,6 @@
       : reports.filter((f) =>
           [f.name, ...f.aliases].some((a) => norm(a).includes(norm(query))),
         ),
-  );
-  let f = $derived(
-    detail
-      ? reports.find(
-          (d) => d.id === new URLSearchParams(location.search).get("id"),
-        )
-      : null,
   );
   function won(m: number) {
     return (
@@ -68,7 +61,7 @@
   <h2>기업 공시 <small>2025년 사업보고서</small></h2>
   <div class="firms">
     {#each matches as item}
-      <a href={base + "/report/?id=" + item.id}>
+      <a href={base + "/report/" + item.id + "/"}>
         <b>{item.name} ↗</b><small>1인 평균 급여</small><strong>
           {(item.salary * 100).toLocaleString("ko")}만원
         </strong>

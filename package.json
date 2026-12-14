@@ -2,10 +2,11 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "prebuild": "python3 scripts/discovery.py",
     "build": "vite build",
     "dev": "vite dev",
     "preview": "vite preview",
-    "postbuild": "python3 scripts/pages.py",
+    "postbuild": "python3 scripts/pages.py && python3 scripts/check_seo.py",
     "predev": "python3 scripts/discovery.py"
   },
   "devDependencies": {
