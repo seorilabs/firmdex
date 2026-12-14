@@ -188,7 +188,9 @@ class Store:
                 "SELECT 1 FROM months WHERE month=?", (start.isoformat(),)
             ).fetchone():
                 continue
-            items = request(lambda: list(discover(start, end)), sleep)
+            items = request(
+                lambda start=start, end=end: list(discover(start, end)), sleep
+            )
             with self.db:
                 self.enqueue(items)
                 self.db.execute("INSERT INTO months VALUES (?)", (start.isoformat(),))
@@ -220,7 +222,7 @@ class Store:
                     flush()
                 meta = json.loads(raw)
                 try:
-                    row = filing(meta, request(lambda: fetch(meta), sleep))
+                    row = filing(meta, request(lambda meta=meta: fetch(meta), sleep))
                 except Stop as err:
                     if str(err) != "temporary":
                         flush()

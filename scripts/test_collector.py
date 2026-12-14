@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
-from collector import Store, Stop, windows, sample
+from collector import Stop, Store, sample, windows
 
 TODAY = date(2026, 12, 14)
 
@@ -54,9 +54,11 @@ class Collection(unittest.TestCase):
 
     def test_restart(self):
         good = self.ingest(self.rows[:1])
-        with patch.object(Store, "commit_files", side_effect=InterruptedError):
-            with self.assertRaises(InterruptedError):
-                self.ingest(self.rows[1:])
+        with (
+            patch.object(Store, "commit_files", side_effect=InterruptedError),
+            self.assertRaises(InterruptedError),
+        ):
+            self.ingest(self.rows[1:])
         with Store(self.path) as s:
             self.assertEqual(s.public(), good)
             self.assertEqual(s.count("pending"), 3)
@@ -66,7 +68,7 @@ class Collection(unittest.TestCase):
         for reason in ("quota", "auth", "ip"):
             with Store(self.path) as s:
 
-                def stop(r):
+                def stop(r, reason=reason):
                     raise Stop(reason)
 
                 with self.assertRaises(Stop):
