@@ -41,6 +41,9 @@ def capacity(root, history=False):
 
 def exclude_reason(source, row):
     if source == "outline":
+        if digits(row.get("crno"), 13) and "corpNm" in row and not row["corpNm"]:
+            check(day(row.get("fstOpegDt")) <= day(row.get("lastOpegDt")))
+            return "missing-name"
         if row.get("crno") == "0" * 13 and row.get("corpNm"):
             return "zero"
     elif digits(row.get("crno"), 13) and day(row.get("basDt")):
@@ -112,7 +115,7 @@ def ingest(store, api, source, stamp, filters):
     # Keep the writer ordered. Only a bounded window of HTTP responses is in flight.
     pending = {}
     total = None
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=6) as pool:
 
         def fetch(i):
             nonlocal total
@@ -126,7 +129,7 @@ def ingest(store, api, source, stamp, filters):
                 else api.page(source, i, **filters)
             )
             total = result[0]
-            for n in range(i + 1, min(i + 5, (total + 999) // 1000 + 1)):
+            for n in range(i + 1, min(i + 7, (total + 999) // 1000 + 1)):
                 if n not in pending:
                     pending[n] = pool.submit(api.page, source, n, **filters)
             return result
@@ -158,6 +161,8 @@ def counts(store, source):
         else:
             valid += part.count("*").fetchall()[0][0]
     print(source, "total", total, "valid", valid, "excluded", dict(reasons))
+    if reasons.keys() - {"absent", "unnamed", "zero"}:
+        store.publication_blocked = True
     return reconcile(total, valid, sum(reasons.values()))
 
 
@@ -280,6 +285,9 @@ def main():
         today = datetime.now(KST).date()
         result = collect(store, api, today)
         capacity(ROOT)
+        if getattr(store, "publication_blocked", False):
+            print("private batch only: review required")
+            result = None
         snapshot(store, result, today)
         print(
             "completed",

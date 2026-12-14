@@ -40,6 +40,18 @@ class Operations(unittest.TestCase):
             with self.assertRaises(ValueError):
                 quarantine("outline", bad)
 
+    def test_hold_missing(self):
+        row = {
+            "crno": "1" * 13,
+            "corpNm": "",
+            "fstOpegDt": "20250304",
+            "lastOpegDt": "20251231",
+        }
+        self.assertEqual(quarantine("outline", row), {"rejected": "missing-name"})
+        del row["corpNm"]
+        with self.assertRaises(ValueError):
+            quarantine("outline", row)
+
     def test_space(self):
         self.assertEqual(check_space(21, 100, False), "warning")
         for used, free, history in [(28, 100, True), (30, 100, False), (1, 49, False)]:

@@ -20,7 +20,8 @@ def encrypt(src, dest):
 
 
 def snapshot(store, summary, today):
-    validate(summary)
+    if summary is not None:
+        validate(summary)
     out = store.root / "out"
     out.mkdir(exist_ok=True)
     objects = out / "objects"
@@ -62,7 +63,8 @@ def read_manifest(src, identity, age):
         decrypt(src, plain, identity, age)
         data = json.loads(plain.read_text())
     check(data["stamp"] == src.stem)
-    validate(data["summary"])
+    if data["summary"] is not None:
+        validate(data["summary"])
     check("index.sqlite" in data["files"])
     for name, (sha, cipher) in data["files"].items():
         check(name == "index.sqlite" or re.fullmatch(r"[a-z0-9-]+\.parquet", name))
