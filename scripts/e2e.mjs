@@ -6,12 +6,19 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
     const errors = [];
     let adRequests = 0;
+    let containers = 0;
+    await page.route("https://www.googletagmanager.com/**", (route) => {
+      if (route.request().url().endsWith("gtm.js?id=GTM-MZMTZLKQ")) containers++;
+      return route.fulfill({ contentType: "application/javascript",body:"" });
+    });
     await page.route("https://pagead2.googlesyndication.com/**", (route) => {
       adRequests++;
       return route.abort();
     });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/");
+    expect(containers).toBe(1);
+    expect(await page.evaluate(() => window.dataLayer[0][2].analytics_storage)).toBe("denied");
     await expect(page.locator("article")).toHaveCount(4);
     await page.getByLabel("기업명").fill("삼성전자");
     await page.getByLabel("가입자 규모").selectOption("1000");
