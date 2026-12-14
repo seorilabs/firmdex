@@ -2,6 +2,11 @@ name: Atlas
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      coverage:
+        description: 검증된 기업 데이터 집계
+        required: false
+        type: string
   schedule:
     - cron: '24 8 20-31 * *'
 permissions:
@@ -24,9 +29,16 @@ jobs:
           npm ci
           pip install -r requirements.txt
           python scripts/test_data.py
+          python scripts/test_tags.py
+          python -m unittest discover -s scripts -p 'test_*.py'
           python scripts/disclosures.py
           python scripts/download.py
           python scripts/build.py
+      - name: Apply verified public counts
+        if: github.event_name != 'pull_request'
+        env:
+          FIRMDEX_COVERAGE: ${{ inputs.coverage }}
+        run: python scripts/publication.py
       - name: Select site path
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +56,7 @@ jobs:
           VITE_ADSENSE_SLOT: ${{ vars.ADSENSE_SLOT }}
         run: |
           npm run build
+          python scripts/test_tags.py --built
           npx playwright install --with-deps chromium
           mkdir -p .cache/site
           ln -s "$PWD/build" ".cache/site${VITE_PREFIX:-/root}"
