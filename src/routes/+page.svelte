@@ -10,15 +10,27 @@
     ArrowRight,
     Info,
   } from "@lucide/svelte";
+  import { page as route } from "$app/state";
+  import Seo from "../Seo.svelte";
+  import reports from "../reports.json";
   import Building from "../Building.svelte";
   import "./style.css";
   import Ranking from "../Ranking.svelte";
   import Reports from "../Reports.svelte";
   import Advertising from "../Advertising.svelte";
   const base = import.meta.env.VITE_PREFIX || "";
-  let meta: any = $state(),
-    page = $state(""),
-    q = $state(""),
+  const page = $derived(
+    route.params.id ? "report" : (route.params.section ?? ""),
+  );
+  const meta = $derived(route.data.meta);
+  let legacyId = $state<string | null>();
+  const report = $derived(
+    page === "report"
+      ? reports.find((r) => r.id === (route.params.id ?? legacyId))
+      : null,
+  );
+  let missing = $state(false);
+  let q = $state(""),
     r = $state(""),
     g = $state(""),
     n = $state(""),
@@ -28,7 +40,7 @@
     recent: any[] = $state([]),
     saved: string[] = $state([]),
     pair: string[] = $state([]);
-  let msg = $state("불러오는 중…"),
+  let msg = $state(""),
     notice = $state(""),
     more = $state(false),
     limit = $state(24),
@@ -69,6 +81,7 @@
   }
   async function data(file: string) {
     const res = await fetch(base + "/data/" + file + ".json");
+    if (res.status === 404) return {};
     if (!res.ok) throw Error();
     return res.json();
   }
@@ -121,19 +134,23 @@
     }, 200);
   }
   async function init() {
-    page = location.pathname.slice(base.length).split("/")[1];
     const params = new URLSearchParams(location.search);
     saved = load("saved");
     pair = load("pair");
-    meta = await data("meta");
+    if (page === "report") {
+      legacyId = params.get("id");
+      missing = !report;
+    }
     start = Math.floor(Date.now() / 86400000) % 116;
     if (page === "company" || page === "compare") {
+      msg = "불러오는 중…";
       let ids = (page === "company" ? ["id"] : ["a", "b"]).map(
         (k) => params.get(k) || "",
       );
       details = (await Promise.all(ids.map(read))).filter(Boolean);
       if (details.length !== ids.length) {
         details = [];
+        missing = true;
         msg = "이번 자료에서 해당 사업장을 찾지 못했어요.";
         return;
       }
@@ -186,13 +203,13 @@
   );
 </script>
 
-<svelte:head>
-  <title
-    >{details.length
-      ? details.map((d) => d[0][1]).join(" vs ") + " | "
-      : ""}기업도감 · Firmdex</title
-  >
-</svelte:head>
+<Seo
+  section={page}
+  company={page === "company" ? details[0]?.[0] : null}
+  {report}
+  {missing}
+  month={meta.months[0]}
+/>
 {#snippet art(a: any)}
   <Building g={a[4]} seed={parseInt(a[0].slice(0, 2), 16)} n={a[5]} />
 {/snippet}
@@ -281,8 +298,8 @@
           <small>✦ &nbsp; FIRMDEX &nbsp; / &nbsp; 기업 탐험</small>
           <h1>어떤 회사가 궁금하세요?</h1>
           <p>
-            전국 {meta ? meta.total.toLocaleString("ko") + "개 " : ""}사업장의
-            규모와 추정 연봉을 한눈에.
+            전국 {meta.total.toLocaleString("ko") + "개 "}사업장의 규모와 추정
+            연봉을 한눈에.
           </p>
           <form action={base + "/search/"}>
             {#each Object.entries({ g, n, r, p }) as [key, value]}<input
@@ -292,7 +309,6 @@
               />{/each}<Search color="#12866e" /><input
               aria-label="기업명"
               name="q"
-              disabled={!meta}
               placeholder="회사 이름으로 검색"
               bind:value={q}
               oninput={() => search()}
@@ -300,88 +316,90 @@
           </form>
         </div>
       </section>
-      {#if meta}
-        <div class="filters">
-          <select aria-label="업종" bind:value={g} onchange={() => search()}>
-            <option value="">
-              전체 업종
-            </option>{#each meta.labels as x, i}<option value={String(i)}>
-                {x}
-              </option>{/each}
-          </select>
-          <select aria-label="지역" bind:value={r} onchange={() => search()}>
-            <option value="">전국</option>{#each meta.areas as a}<option
-                value={String(a.ids[0])}
-              >
-                {a.name}
-              </option>{/each}
-            {#if meta.regions.includes("미상")}<option
-                value={String(meta.regions.indexOf("미상"))}
-              >
-                미상
-              </option>{/if}
-          </select>
-          <select
-            aria-label="가입자 규모"
-            bind:value={n}
-            onchange={() => search()}
-          >
-            <option value="">
-              가입자 규모
-            </option>{#each [10, 30, 100, 300, 1000] as x}<option
-                value={String(x)}
-              >
-                {x}명 이상
-              </option>{/each}
-          </select>
-          <select
-            aria-label="추정 연봉"
-            bind:value={p}
-            onchange={() => search()}
-          >
-            <option value="">
-              추정 연봉
-            </option>{#each [30, 40, 50, 60, 70] as x}<option value={String(x)}>
-                {x * 100}만원 이상
-              </option>{/each}
-          </select>
-          {#if active}<a href={base + "/"}>초기화</a>{/if}
-        </div>
-        {#if !active}
-          <div class="heading">
-            <h2><Compass />오늘의 발견</h2>
-            <button onclick={() => (start = (start + 4) % 116)}>
-              <Shuffle size={16} />다시 뽑기
-            </button>
-          </div>
-          {@render grid(meta.featured.slice(start, start + 4))}
-          <a class="trip" href={base + "/ranking/"}>
-            <Compass />지역 탐험과 순위 <ArrowRight />
-          </a>
-          <Reports {base} />
-          <h2>업종별 탐험</h2>
-          <div class="industries">
-            {#each meta.labels as x, i}<a href={base + "/search/?g=" + i}>
-                <Building g={i} />{x}
-              </a>{/each}
-          </div>
-          {#if recent.length}<h2>최근 본 사업장</h2>
-            {@render grid(recent)}{/if}
-        {:else}{#if q.trim().length >= 2}<Reports {base} query={q} />{/if}
-          <h2>사업장 검색 결과</h2>
-          {@render grid(items)}
-          {#if more}<button
-              onclick={() => {
-                limit += 24;
-                search(true);
-              }}
+      <div class="filters">
+        <select aria-label="업종" bind:value={g} onchange={() => search()}>
+          <option value="">
+            전체 업종
+          </option>{#each meta.labels as x, i}<option value={String(i)}>
+              {x}
+            </option>{/each}
+        </select>
+        <select aria-label="지역" bind:value={r} onchange={() => search()}>
+          <option value="">전국</option>{#each meta.areas as a}<option
+              value={String(a.ids[0])}
             >
-              더 보기
-            </button>{/if}
-        {/if}
+              {a.name}
+            </option>{/each}
+          {#if meta.regions.includes("미상")}<option
+              value={String(meta.regions.indexOf("미상"))}
+            >
+              미상
+            </option>{/if}
+        </select>
+        <select
+          aria-label="가입자 규모"
+          bind:value={n}
+          onchange={() => search()}
+        >
+          <option value="">
+            가입자 규모
+          </option>{#each [10, 30, 100, 300, 1000] as x}<option
+              value={String(x)}
+            >
+              {x}명 이상
+            </option>{/each}
+        </select>
+        <select aria-label="추정 연봉" bind:value={p} onchange={() => search()}>
+          <option value="">
+            추정 연봉
+          </option>{#each [30, 40, 50, 60, 70] as x}<option value={String(x)}>
+              {x * 100}만원 이상
+            </option>{/each}
+        </select>
+        {#if active}<a href={base + "/"}>초기화</a>{/if}
+      </div>
+      {#if !active}
+        <div class="heading">
+          <h2><Compass />오늘의 발견</h2>
+          <button onclick={() => (start = (start + 4) % 116)}>
+            <Shuffle size={16} />다시 뽑기
+          </button>
+        </div>
+        {@render grid(meta.featured.slice(start, start + 4))}
+        <a class="trip" href={base + "/ranking/"}>
+          <Compass />지역 탐험과 순위 <ArrowRight />
+        </a>
+        <Reports {base} />
+        <h2>업종별 탐험</h2>
+        <div class="industries">
+          {#each meta.labels as x, i}<a href={base + "/search/?g=" + i}>
+              <Building g={i} />{x}
+            </a>{/each}
+        </div>
+        {#if recent.length}<h2>최근 본 사업장</h2>
+          {@render grid(recent)}{/if}
+      {:else}{#if q.trim().length >= 2}<Reports {base} query={q} />{/if}
+        <h2>사업장 검색 결과</h2>
+        {@render grid(items)}
+        {#if more}<button
+            onclick={() => {
+              limit += 24;
+              search(true);
+            }}
+          >
+            더 보기
+          </button>{/if}
       {/if}
-    {:else if page === "ranking" && meta}<Ranking {meta} {base} />
-    {:else if page === "report"}<Reports {base} detail />
+    {:else if page === "ranking"}<Ranking
+        {meta}
+        {base}
+        national={route.data.national}
+      />
+    {:else if page === "report"}{#if route.params.id || legacyId !== undefined}<Reports
+          {base}
+          detail
+          f={report}
+        />{/if}
     {:else if page === "collection"}<h1>내 도감</h1>
       <p>이 브라우저에 수집한 사업장입니다.</p>
       {@render grid(items)}
@@ -448,7 +466,7 @@
             cs@seorilabs.com
           </a>으로 보내 주세요.
         </p>
-        <p>반영 월 · {meta?.months.join(" · ")}</p>
+        <p>반영 월 · {meta.months.join(" · ")}</p>
       </section>
     {:else if details.length}
       <h1>{details.length === 2 ? "기업 대결" : "사업장 상세"}</h1>
@@ -526,14 +544,14 @@
           비교 주소 복사
         </button>{/if}
     {/if}
-    {#if msg && (!meta || active || page)}<p role="status">
+    {#if msg && (active || page)}<p role="status">
         {msg} <a href={base + "/"}>처음으로</a>
         <button onclick={() => location.reload()}>다시 시도</button>
       </p>{/if}
     {#if notice}<p role="status">{notice}</p>{/if}
     <footer>
       <a href={base + "/explore/"}>지역 및 업종 색인</a> · 기업도감 · Firmdex
-      &nbsp; | &nbsp; 국민연금공단 {meta?.months[0] || ""} 기준 · 실제 지급액과 다를
+      &nbsp; | &nbsp; 국민연금공단 {meta.months[0] || ""} 기준 · 실제 지급액과 다를
       수 있습니다. <a href={base + "/about/"}>출처와 산식</a>
     </footer>
   </main>
