@@ -64,6 +64,13 @@ try {
     await expect(page.locator(".about")).toContainText("고지금액");
     await page.goto(base + "/ranking/");
     await expect(page.locator(".tiles button")).toHaveCount(16);
+    await expect(page.locator(".result").first()).toContainText("만원");
+    await page.getByLabel("사업장 순서").selectOption("asc");
+    await expect(page.locator(".distribution li")).toHaveCount(8);
+    await page.getByLabel("비교 대상").selectOption("region");
+    await page.locator(".comparison button").first().click();
+    await expect(page.getByLabel("탐험 지역")).not.toHaveValue("");
+    await page.getByRole("button", { name: "가입자 수", exact: true }).click();
     await page.getByRole("button", { name: "경기", exact: true }).click();
     await expect(page.locator(".result").first()).toContainText("명");
     await page.getByRole("button", { name: "가입자 증가율" }).click();
@@ -74,6 +81,25 @@ try {
     await page.locator(".map a").click();
     await expect(page.getByLabel("업종")).toHaveValue("5");
     await expect(page.locator("article").first()).toContainText("경기도");
+    for (const order of ["asc", "desc"]) {
+      await page.getByLabel("사업장 정렬").selectOption(order);
+      await expect(page).toHaveURL(new RegExp("sort=" + order));
+      await expect(page.locator("article")).toHaveCount(24);
+      await page.getByRole("button", { name: "더 보기" }).click();
+      await expect(page.locator("article")).toHaveCount(48);
+      const values = await page
+        .locator("article")
+        .evaluateAll((cards) =>
+          cards.map((card) =>
+            Number(
+              card.innerText.match(/([0-9,]+)만원/)[1].replaceAll(",", ""),
+            ),
+          ),
+        );
+      expect(values).toEqual(
+        [...values].sort((a, b) => (order === "asc" ? a - b : b - a)),
+      );
+    }
     await page.goto(base + "/search/?q=네이버");
     await page.locator(".firms a").first().click();
     await expect(page.locator(".about")).toContainText("14,600만원");

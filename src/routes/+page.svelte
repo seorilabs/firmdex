@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { replaceState } from "$app/navigation";
   import { onMount } from "svelte";
   import {
     Search,
@@ -32,6 +33,7 @@
     r = $state(""),
     g = $state(""),
     n = $state(""),
+    sort = $state(""),
     p = $state("");
   let items: any[] = $state([]),
     details: any[] = $state([]),
@@ -94,7 +96,14 @@
     msg = "검색 중…";
     items = [];
     if (!add) limit = 24;
-    if (!q && g === "" && r === "" && !p && !n && !page) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({ q, g, r, n, p, sort }))
+      if (value) params.set(key, value);
+    replaceState(
+      location.pathname + (params.size ? "?" + params : ""),
+      route.state,
+    );
+    if (!sort && !q && g === "" && r === "" && !p && !n && !page) {
       msg = "";
       return;
     }
@@ -126,6 +135,8 @@
         g,
         n,
         p,
+        sort,
+        salaries: Array.from(meta.salaries),
         total: meta.total,
         limit,
       });
@@ -171,7 +182,11 @@
         msg = "아직 수집한 사업장이 없어요.";
         return;
       }
-    } else if (page === "search") {
+    } else if (
+      page === "search" ||
+      (!page &&
+        ["q", "g", "r", "n", "p", "sort"].some((key) => params.has(key)))
+    ) {
       q = params.get("q") || "";
       g = params.get("g") || "";
       r = params.get("r") || "";
@@ -181,6 +196,8 @@
         );
       n = params.get("n") || "";
       p = params.get("p") || "";
+      const direction = params.get("sort");
+      sort = direction === "asc" || direction === "desc" ? direction : "";
       search();
       return;
     } else if (!page)
@@ -197,7 +214,13 @@
     };
   });
   let active = $derived(
-    page === "search" || !!q || g !== "" || r !== "" || p !== "" || n !== "",
+    page === "search" ||
+      !!sort ||
+      !!q ||
+      g !== "" ||
+      r !== "" ||
+      p !== "" ||
+      n !== "",
   );
 </script>
 
@@ -300,7 +323,7 @@
             연봉을 한눈에.
           </p>
           <form action={base + "/search/"}>
-            {#each Object.entries({ g, n, r, p }) as [key, value]}<input
+            {#each Object.entries({ g, n, r, p, sort }) as [key, value]}<input
                 type="hidden"
                 name={key}
                 {value}
@@ -354,6 +377,15 @@
               {x * 100}만원 이상
             </option>{/each}
         </select>
+        <select
+          aria-label="사업장 정렬"
+          bind:value={sort}
+          onchange={() => search()}
+        >
+          <option value="">기본순</option>
+          <option value="desc">연봉 높은 순</option>
+          <option value="asc">연봉 낮은 순</option>
+        </select>
         {#if active}<a href={base + "/"}>초기화</a>{/if}
       </div>
       {#if !active}
@@ -382,6 +414,11 @@
             query={q}
           />{/if}
         <h2>사업장 검색 결과</h2>
+        {#if sort}<p>
+            추정 평균 연봉 기준입니다. 가입자 10명 미만, 소득 상한에 가깝거나
+            계산할 수 없는 사업장은 제외합니다. 근무시간에 따라 금액이 달라질 수
+            있습니다.
+          </p>{/if}
         {@render grid(items)}
         {#if more}<button
             onclick={() => {
@@ -396,6 +433,7 @@
         {meta}
         {base}
         national={route.data.national}
+        medians={route.data.medians}
       />
     {:else if page === "report"}{#if route.params.id || legacyId !== undefined}<Reports
           {base}
@@ -442,10 +480,11 @@
           공시값을 국민연금 추정 순위에 합치지 않습니다.
         </p>
         <p>
-          지역 순위는 지표별 유효 표본 30곳 이상에서 상위 10곳을 표시합니다.
-          가입자 증가율은 전년 동월 대비 변화입니다. 같은 값에는 같은 순위를
-          부여합니다. 강원과 전북의 옛 명칭을 합산하며 지역 미상은 전국 순위에만
-          포함합니다.
+          지역 순위는 지표별 유효 표본 30곳 이상에서 선택한 순서로 10곳을
+          표시합니다. 가입자 증가율과 순증 인원은 전년 동월 대비 변화입니다.
+          연봉 중앙값은 사업장마다 같은 비중을 두고 계산합니다. 같은 값에는 같은
+          순위를 부여합니다. 강원과 전북의 옛 명칭을 합산하며 지역 미상은 전국
+          순위에만 포함합니다.
         </p>
         <h2>광고와 개인정보</h2>
         <p>
