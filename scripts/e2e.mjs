@@ -65,6 +65,14 @@ try {
     await page.goto(base + "/insights/");
     const insights = page.locator(".insights");
     await expect(insights.locator(".card")).toContainText("만 원");
+    await insights.locator("summary").first().click();
+    await insights.getByLabel("그래프에서 찾기").fill("삼");
+    await expect(insights.locator("table")).toBeVisible();
+    await insights
+      .locator("table")
+      .getByRole("button", { name: "삼성전자", exact: true })
+      .press("Enter");
+    await expect(insights.locator(".card h3")).toHaveText("삼성전자");
     await insights.getByLabel("인사이트 지표").selectOption("perSales");
     await expect(insights.locator(".lineitem").first()).toContainText("만 원");
     for (const label of ["매출과 수익성", "규모와 보상", "성장과 연봉"]) {

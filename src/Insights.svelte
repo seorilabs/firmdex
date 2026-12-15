@@ -50,6 +50,7 @@
     id = $state(""),
     query = $state(""),
     linked = $state(false);
+  let tableOpen = $state(false);
   let zoom = $state.raw(null),
     width = $state(620),
     cursor = $state(0);
@@ -127,6 +128,7 @@
     return format(k, lo) + (lo === hi ? "" : " ~ " + format(k, hi));
   }
   function clearView() {
+    tableOpen = false;
     zoom = null;
     query = "";
     cursor = 0;
@@ -153,6 +155,7 @@
   function expand(items) {
     if (items.length === 1) pick(items[0]);
     else {
+      tableOpen = true;
       zoom = items;
       query = "";
       cursor = 0;
@@ -401,7 +404,7 @@
               </a>
             </div>
           {/if}
-          <details open={!!zoom}>
+          <details bind:open={tableOpen}>
             <summary>그래프를 표로 보기 · {number(view.length)}곳</summary>
             <input
               aria-label="그래프에서 찾기"
