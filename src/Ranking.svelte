@@ -3,7 +3,22 @@
   import { onMount } from "svelte";
   import { replaceState } from "$app/navigation";
   import { page } from "$app/state";
-  let { meta, base, national, medians } = $props();
+  let { meta, base, annual, medians } = $props();
+  const years = $derived(Object.keys(annual).sort().reverse());
+  let tab = $state("annual"),
+    year = $state(""),
+    size = $state("0"),
+    limit = $state(20),
+    retry = $state(0);
+  const selectedYear = $derived(year || years[0]);
+  const report = $derived(annual[selectedYear]?.[order]);
+  const money = (v: number) =>
+    v >= 100
+      ? Math.floor(v / 100) +
+        "억" +
+        (v % 100 ? " " + ((v % 100) * 100).toLocaleString("ko") + "만" : "") +
+        " 원"
+      : (v * 100).toLocaleString("ko") + "만 원";
   const layout = [
     ["인천", 1, 2],
     ["서울", 2, 2],
@@ -37,10 +52,10 @@
     dimension = $state("industry"),
     direction = $state("desc"),
     ready = $state(false),
-    tables: any = $state(),
+    selected: any = $state(),
     failed = $state(false);
   let current = $derived(meta.areas.find((a: any) => a.name === area));
-  let selected = $derived((area ? tables : national)?.[group]);
+
   let result = $derived(selected?.boards[metric][order === "asc" ? 1 : 0]);
   let stats = $derived(selected?.stats);
   let signed = $derived(metric === 1 || metric === 3);
@@ -54,7 +69,8 @@
       : meta.labels;
     const entries = labels.flatMap((label, i) => {
       const key = byRegion ? label : String(i);
-      const data = byRegion ? medians[key]?.[group] : medians[area]?.[key];
+      const matrix = medians[size];
+      const data = byRegion ? matrix?.[key]?.[group] : matrix?.[area]?.[key];
       return data
         ? [{ label, key, value: data[0], count: data[1], rank: 0 }]
         : [];
@@ -75,6 +91,17 @@
   });
   onMount(() => {
     const params = new URLSearchParams(location.search);
+    if (
+      params.get("tab") === "work" ||
+      ["r", "g", "metric", "size", "by", "direction"].some((k) => params.has(k))
+    )
+      tab = "work";
+    const y = params.get("year");
+    if (y && years.includes(y)) year = y;
+    const band = params.get("size");
+    if (band && ["30", "300", "1000"].includes(band)) size = band;
+    const amount = Number(params.get("limit"));
+    if ([40, 60, 80, 100].includes(amount)) limit = amount;
     const g = params.get("g") || "";
     if (/^\d+$/.test(g) && meta.labels[g]) group = g;
     const m = params.get("metric");
@@ -85,39 +112,64 @@
     const locationName = meta.areas.find(
       (a: any) => String(a.ids[0]) === params.get("r"),
     )?.name;
-    if (locationName) choose(locationName);
+    if (locationName) area = locationName;
     ready = true;
   });
   $effect(() => {
     if (!ready) return;
     const params = new URLSearchParams();
-    if (current) params.set("r", String(current.ids[0]));
-    if (group) params.set("g", group);
-    if (metric !== 2) params.set("metric", String(metric));
+    if (limit > 20) params.set("limit", String(limit));
     if (order === "asc") params.set("order", order);
-    if (dimension === "region") params.set("by", dimension);
-    if (direction === "asc") params.set("direction", direction);
+    if (tab === "annual") {
+      if (year) params.set("year", year);
+    } else {
+      params.set("tab", "work");
+      if (size !== "0") params.set("size", size);
+      if (current) params.set("r", String(current.ids[0]));
+      if (group) params.set("g", group);
+      if (metric !== 2) params.set("metric", String(metric));
+
+      if (dimension === "region") params.set("by", dimension);
+      if (direction === "asc") params.set("direction", direction);
+    }
     const next = location.pathname + (params.size ? "?" + params : "");
     if (next !== location.pathname + location.search)
       replaceState(next, page.state);
   });
-  let token = 0;
-  async function choose(name: string) {
-    area = name;
-    tables = null;
+  $effect(() => {
+    if (!ready || tab !== "work") return;
+    const controller = new AbortController();
+    const url =
+      base +
+      "/data/rank-" +
+      (current?.ids[0] ?? "all") +
+      "-" +
+      (group || "all") +
+      "-" +
+      size +
+      ".json";
+    retry;
+    selected = null;
     failed = false;
-    const id = ++token;
-    if (!name) return;
-    try {
-      let res = await fetch(
-        base + "/data/rank-" + (current?.ids[0] ?? "all") + ".json",
-      );
-      if (!res.ok) throw Error();
-      const value = await res.json();
-      if (id === token) tables = value;
-    } catch {
-      if (id === token) failed = true;
-    }
+    fetch(url, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw Error();
+        return res.json();
+      })
+      .then((value) => {
+        if (!controller.signal.aborted) selected = value;
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) failed = true;
+      });
+    return () => controller.abort();
+  });
+  function reset() {
+    limit = 20;
+  }
+  function choose(name: string) {
+    area = name;
+    reset();
   }
   const metrics = [
     "가입자 수",
@@ -136,192 +188,389 @@
   }
 </script>
 
-<h1>지역 탐험</h1>
-<p>지역을 골라 우리 동네 사업장의 연봉과 가입자 변화를 살펴보세요.</p>
-<div class="panels">
-  <section class="map">
-    <div class="pick">
-      <MapPin size={21} /><select
-        aria-label="탐험 지역"
-        value={area}
-        onchange={(e) => choose(e.currentTarget.value)}
-      >
-        <option value="">전국</option>{#each meta.areas as a}<option
-            value={a.name}
-          >
-            {a.name}
-          </option>{/each}
-      </select>
-      <strong>{(current?.count ?? meta.total).toLocaleString("ko")}곳</strong>
-    </div>
-    <div class="tiles">
-      {#each layout as [name, col, row]}
-        {@const a = meta.areas.find((x: any) => short(x.name) === name)}
-        {#if a}<button
-            style:grid-column={col}
-            style:grid-row={row}
-            aria-pressed={area === a.name}
-            onclick={() => choose(a.name)}
-          >
-            {name}
-          </button>{/if}
-      {/each}
-    </div>
-    <a
-      href={base +
-        "/search/?r=" +
-        (current?.ids[0] ?? "") +
-        "&g=" +
-        group +
-        (metric === 2 ? "&sort=" + order : "")}
-    >
-      {area || "전국"} 사업장 검색 <ArrowRight size={18} />
-    </a>
-  </section>
-  <section class="ranks">
-    <div class="pick">
-      <h2>{area || "전국"} 순위</h2>
-      <select aria-label="순위 업종" bind:value={group}>
-        <option value="">
-          전체 업종
-        </option>{#each meta.labels as label, i}<option value={String(i)}>
-            {label}
-          </option>{/each}
-      </select>
-    </div>
-    <div class="tabs">
-      {#each [2, 0, 3, 1] as i}<button
-          aria-pressed={metric === i}
-          onclick={() => (metric = i)}
-        >
-          {metrics[i]}
-        </button>{/each}
-    </div>
-    <div class="pick">
-      <select aria-label="사업장 순서" bind:value={order}>
-        <option value="desc">높은 순 ↓</option><option value="asc">
-          낮은 순 ↑
-        </option>
-      </select>
-      {#if result}<small>
-          {meta.months[0]} 기준 · 대상 {result.count.toLocaleString("ko")}곳
-        </small>{/if}
-    </div>
-    <div aria-live="polite">
-      {#if failed}<button onclick={() => choose(area)}>다시 시도</button>
-      {:else if result}
-        {#if result.count < 30}<p>
-            비교 대상이 30곳 미만입니다. 다른 지역이나 업종을 선택해 주세요.
-          </p>
-        {:else}
-          {#each result.rows as [rank, value, id, name]}
-            {@const width = (Math.abs(value) / peak) * (signed ? 50 : 100)}
-            <a class="result" href={base + "/company/?id=" + id}>
-              <b>{rank}</b><span>{name}</span><strong>{format(value)}</strong>
-
-              <span class="track" class:signed>
-                <span
-                  class:negative={value < 0}
-                  style:width={width + "%"}
-                  style:left={(signed ? (value < 0 ? 50 - width : 50) : 0) +
-                    "%"}
-                ></span>
-              </span>
-            </a>
-          {/each}
-          {#if result.tied}<small>
-              마지막 공동 순위 {result.tied.toLocaleString("ko")}곳 중 일부만
-              포함해 10곳을 표시합니다.
-            </small>{/if}
-        {/if}
-      {:else}<p>순위를 불러오고 있어요.</p>{/if}
-    </div>
-    <p>
-      {signed
-        ? "전년 동월과 이번 달 가입자가 모두 30명 이상인 사업장의 전년 대비 변화입니다. 증가율은 소수점 첫째 자리까지 비교합니다."
-        : metric === 2
-          ? "가입자 10명 이상 중 소득 상한에 가깝거나 추정할 수 없는 사업장은 제외합니다. 근무시간에 따라 금액이 달라질 수 있으며 실제 지급액과 다를 수 있습니다."
-          : "가입자 10명 이상인 사업장을 비교합니다. 국민연금 가입자 수는 직원 수와 다를 수 있습니다."}
-    </p>
-  </section>
-  <section class="distribution" aria-live="polite">
-    <h2>추정 연봉 분포</h2>
-    <small>
-      {area || "전국"} · {meta.labels[group] || "전체 업종"} · {meta.months[0]}
-    </small>
-    {#if stats}
-      <p>
-        사업장 {selected.boards[2][0].count.toLocaleString("ko")}곳의 중앙값
-      </p>
-      <strong class="median">
-        {(stats.median * 100).toLocaleString("ko")}만 원
-      </strong>
-      <ul>
-        {#each stats.bins as count, i}
-          <li>
-            {i === 0
-              ? "1,000 미만"
-              : i === 7
-                ? "7,000 이상"
-                : (i * 1000).toLocaleString("ko") +
-                  " 이상 " +
-                  ((i + 1) * 1000).toLocaleString("ko") +
-                  " 미만"}
-            <b>{count.toLocaleString("ko")}곳</b>
-            <span class="track">
-              <span style:width={(100 * count) / Math.max(...stats.bins) + "%"}
-              ></span>
-            </span>
-          </li>
-        {/each}
-      </ul>
-      <small>
-        단위는 만 원입니다. 가입자 10명 미만, 소득 상한 근접 및 산출 불가
-        사업장을 제외합니다.
-      </small>
-    {:else if failed}<p>자료를 불러오지 못했습니다.</p>
-    {:else if selected}<p>연봉 비교 대상이 30곳 미만입니다.</p>
-    {:else}<p>분포를 불러오고 있어요.</p>{/if}
-  </section>
-  <section class="comparison">
-    <h2>연봉 중앙값 순위</h2>
-    <div class="pick">
-      <select aria-label="비교 대상" bind:value={dimension}>
-        <option value="industry">업종별</option><option value="region">
-          지역별
-        </option>
-      </select>
-      <select aria-label="중앙값 순서" bind:value={direction}>
-        <option value="desc">높은 순 ↓</option><option value="asc">
-          낮은 순 ↑
-        </option>
-      </select>
-    </div>
-    <p>
-      {dimension === "region"
-        ? meta.labels[group] || "전체 업종"
-        : area || "전국"} 기준입니다. 항목을 누르면 분포와 사업장 순위가 바뀝니다.
-    </p>
-    {#each comparisons as item (item.key)}
-      <button
-        aria-pressed={(dimension === "region" ? area : group) === item.key}
-        onclick={() =>
-          dimension === "region" ? choose(item.key) : (group = item.key)}
-      >
-        <span>
-          {item.rank}위　{item.label}
-          <small>{item.count.toLocaleString("ko")}곳</small>
-        </span>
-        <b>{(item.value * 100).toLocaleString("ko")}만 원</b>
-        <span class="track">
-          <span style:width={(item.value / 80) * 100 + "%"}></span>
-        </span>
+{#snippet more(board: any)}
+  {@const shown = Math.min(limit, board.rows.length)}
+  <div class="more">
+    <span>{board.count.toLocaleString("ko")}곳 중 {shown}곳 표시</span>
+    {#if shown < board.rows.length}
+      <button onclick={() => (limit += 20)}>
+        더 보기 (+{Math.min(20, board.rows.length - shown)})
       </button>
-    {:else}<p>비교 가능한 표본이 부족합니다.</p>{/each}
-  </section>
+    {:else if board.tied}
+      <small>
+        마지막 공동 순위 {board.tied.toLocaleString("ko")}곳 중 {board.omitted.toLocaleString(
+          "ko",
+        )}곳은 표시 한도 때문에 생략했습니다.
+      </small>
+    {/if}
+  </div>
+{/snippet}
+<h1>기업 순위</h1>
+<div class="switch">
+  <button
+    aria-pressed={tab === "annual"}
+    onclick={() => {
+      tab = "annual";
+      reset();
+    }}
+  >
+    공시 기업 연봉
+  </button>
+  <button
+    aria-pressed={tab === "work"}
+    onclick={() => {
+      tab = "work";
+      reset();
+    }}
+  >
+    사업장 순위
+  </button>
 </div>
+{#if tab === "annual"}
+  <section class="annual">
+    <div class="pick">
+      <h2>1인 평균 급여 {report?.count >= 100 ? "TOP 100" : ""}</h2>
+      {#if years.length}
+        <select
+          aria-label="사업연도"
+          value={selectedYear}
+          onchange={(e) => {
+            year = e.currentTarget.value;
+            reset();
+          }}
+        >
+          {#each years as y}<option value={y}>{y}년</option>{/each}
+        </select>
+      {/if}
+      <select aria-label="공시 순서" bind:value={order} onchange={reset}>
+        <option value="desc">높은 순 ↓</option><option value="asc">
+          낮은 순 ↑
+        </option>
+      </select>
+    </div>
+    {#if report}
+      <p>
+        {selectedYear}년 사업보고서에서 확인한
+        <b>{report.count.toLocaleString("ko")}개사</b> 기준입니다. 같은 급여는 공동
+        순위이며 직원이 많은 기업부터 표시합니다.
+      </p>
+      <div class="labels">
+        <span>순위</span><span>기업과 직원 수</span><span>연간 급여</span>
+      </div>
+      {#each report.rows.slice(0, limit) as row}
+        <a class="result" href={base + "/report/" + row.id + "/"}>
+          <b>{row.rank}</b>
+          <span>
+            {row.name}<small>직원 {row.employees.toLocaleString("ko")}명</small>
+          </span>
+          <strong>{money(row.salary)}</strong>
+          <span class="track">
+            <span
+              style:width={(100 * row.salary) /
+                annual[selectedYear].desc.rows[0].salary +
+                "%"}
+            ></span>
+          </span>
+        </a>
+      {/each}
+      {@render more(report)}
+    {:else}<p>이용할 수 있는 공시가 없습니다.</p>{/if}
+  </section>
+{:else}
+  <p>
+    국민연금 자료 기준으로 지역과 업종, 가입자 규모를 골라 최대 100곳까지
+    비교하세요.
+  </p>
+  <div class="panels">
+    <div class="side">
+      <section class="map">
+        <div class="pick">
+          <MapPin size={21} /><select
+            aria-label="탐험 지역"
+            value={area}
+            onchange={(e) => choose(e.currentTarget.value)}
+          >
+            <option value="">전국</option>{#each meta.areas as a}<option
+                value={a.name}
+              >
+                {a.name}
+              </option>{/each}
+          </select>
+          <strong>
+            {(current?.count ?? meta.total).toLocaleString("ko")}곳
+          </strong>
+        </div>
+        <div class="tiles">
+          {#each layout as [name, col, row]}
+            {@const a = meta.areas.find((x: any) => short(x.name) === name)}
+            {#if a}<button
+                style:grid-column={col}
+                style:grid-row={row}
+                aria-pressed={area === a.name}
+                onclick={() => choose(a.name)}
+              >
+                {name}
+              </button>{/if}
+          {/each}
+        </div>
+        <a
+          href={base +
+            "/search/?r=" +
+            (current?.ids[0] ?? "") +
+            "&g=" +
+            group +
+            (metric === 2 ? "&sort=" + order : "")}
+        >
+          {area || "전국"} 사업장 검색 <ArrowRight size={18} />
+        </a>
+      </section>
+      <section class="distribution" aria-live="polite">
+        <h2>추정 연봉 분포</h2>
+        {#if size !== "0"}<small>
+            가입자 {size === "30"
+              ? "30~299명"
+              : size === "300"
+                ? "300~999명"
+                : "1,000명 이상"}
+          </small>{/if}
+        <small>
+          {area || "전국"} · {meta.labels[group] || "전체 업종"} · {meta
+            .months[0]}
+        </small>
+        {#if stats}
+          <p>
+            사업장 {selected.boards[2][0].count.toLocaleString("ko")}곳의 중앙값
+          </p>
+          <strong class="median">
+            {(stats.median * 100).toLocaleString("ko")}만 원
+          </strong>
+          <ul>
+            {#each stats.bins as count, i}
+              <li>
+                {i === 0
+                  ? "1,000 미만"
+                  : i === 7
+                    ? "7,000 이상"
+                    : (i * 1000).toLocaleString("ko") +
+                      " 이상 " +
+                      ((i + 1) * 1000).toLocaleString("ko") +
+                      " 미만"}
+                <b>{count.toLocaleString("ko")}곳</b>
+                <span class="track">
+                  <span
+                    style:width={(100 * count) / Math.max(...stats.bins) + "%"}
+                  ></span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+          <small>
+            단위는 만 원입니다. 가입자 10명 미만, 소득 상한 근접 및 산출 불가
+            사업장을 제외합니다.
+          </small>
+        {:else if failed}<p>자료를 불러오지 못했습니다.</p>
+        {:else if selected}<p>연봉 비교 대상이 30곳 미만입니다.</p>
+        {:else}<p>분포를 불러오고 있어요.</p>{/if}
+      </section>
+      <section class="comparison">
+        <h2>연봉 중앙값 순위</h2>
+        <div class="pick">
+          <select aria-label="비교 대상" bind:value={dimension}>
+            <option value="industry">업종별</option><option value="region">
+              지역별
+            </option>
+          </select>
+          <select aria-label="중앙값 순서" bind:value={direction}>
+            <option value="desc">높은 순 ↓</option><option value="asc">
+              낮은 순 ↑
+            </option>
+          </select>
+        </div>
+        <p>
+          {dimension === "region"
+            ? meta.labels[group] || "전체 업종"
+            : area || "전국"} 기준입니다. 항목을 누르면 분포와 사업장 순위가 바뀝니다.
+        </p>
+        {#each comparisons as item (item.key)}
+          <button
+            aria-pressed={(dimension === "region" ? area : group) === item.key}
+            onclick={() => {
+              reset();
+              if (dimension === "region") choose(item.key);
+              else group = item.key;
+            }}
+          >
+            <span>
+              {item.rank}위　{item.label}
+              <small>{item.count.toLocaleString("ko")}곳</small>
+            </span>
+            <b>{(item.value * 100).toLocaleString("ko")}만 원</b>
+            <span class="track">
+              <span style:width={(item.value / 80) * 100 + "%"}></span>
+            </span>
+          </button>
+        {:else}<p>비교 가능한 표본이 부족합니다.</p>{/each}
+      </section>
+    </div>
+    <section class="ranks">
+      <div class="pick">
+        <h2>{area || "전국"} 순위</h2>
+        <select aria-label="순위 업종" bind:value={group} onchange={reset}>
+          <option value="">
+            전체 업종
+          </option>{#each meta.labels as label, i}<option value={String(i)}>
+              {label}
+            </option>{/each}
+        </select>
+      </div>
+      <div class="pick filtersize">
+        <label for="band">가입자 규모</label>
+        <select id="band" bind:value={size} onchange={reset}>
+          <option value="0">전체</option>
+          <option value="1000">1,000명 이상</option>
+          <option value="300">300~999명</option>
+          <option value="30">30~299명</option>
+        </select>
+      </div>
+      <div class="tabs">
+        {#each [2, 0, 3, 1] as i}<button
+            aria-pressed={metric === i}
+            onclick={() => {
+              metric = i;
+              reset();
+            }}
+          >
+            {metrics[i]}
+          </button>{/each}
+      </div>
+      <div class="pick">
+        <select aria-label="사업장 순서" bind:value={order} onchange={reset}>
+          <option value="desc">높은 순 ↓</option><option value="asc">
+            낮은 순 ↑
+          </option>
+        </select>
+        {#if result}<small>
+            {meta.months[0]} 기준 · 대상 {result.count.toLocaleString("ko")}곳
+          </small>{/if}
+      </div>
+      <div aria-live="polite">
+        {#if failed}<button onclick={() => retry++}>다시 시도</button>
+        {:else if result}
+          {#if result.count < 30}<p>
+              비교 대상이 30곳 미만입니다. 다른 지역이나 업종을 선택해 주세요.
+            </p>
+          {:else}
+            {#each result.rows.slice(0, limit) as [rank, value, id, name, count]}
+              {@const width = (Math.abs(value) / peak) * (signed ? 50 : 100)}
+              <a class="result" href={base + "/company/?id=" + id}>
+                <b>{rank}</b><span>
+                  {name}{#if metric !== 0}<small>
+                      가입자 {count.toLocaleString("ko")}명
+                    </small>{/if}
+                </span><strong>{format(value)}</strong>
+
+                <span class="track" class:signed>
+                  <span
+                    class:negative={value < 0}
+                    style:width={width + "%"}
+                    style:left={(signed ? (value < 0 ? 50 - width : 50) : 0) +
+                      "%"}
+                  ></span>
+                </span>
+              </a>
+            {/each}
+            {@render more(result)}
+          {/if}
+        {:else}<p>순위를 불러오고 있어요.</p>{/if}
+      </div>
+      <p>
+        같은 값은 공동 순위이며 가입자가 많은 곳부터 표시합니다.
+        {signed
+          ? "전년 동월과 이번 달 가입자가 모두 30명 이상인 사업장의 전년 대비 변화입니다. 증가율은 소수점 첫째 자리까지 비교합니다."
+          : metric === 2
+            ? "가입자 10명 이상 중 소득 상한에 가깝거나 추정할 수 없는 사업장은 제외합니다. 근무시간에 따라 금액이 달라질 수 있으며 실제 지급액과 다를 수 있습니다."
+            : "가입자 10명 이상인 사업장을 비교합니다. 국민연금 가입자 수는 직원 수와 다를 수 있습니다."}
+      </p>
+    </section>
+  </div>
+{/if}
 
 <style>
+  .switch,
+  .more,
+  .labels {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .switch {
+    margin: 20px 0;
+  }
+  .switch button {
+    flex: 1;
+    max-width: 220px;
+  }
+  .annual {
+    background: white;
+    border: 1px solid #dfebe9;
+    border-radius: 22px;
+    padding: clamp(14px, 3vw, 32px);
+    max-width: 900px;
+    margin: auto;
+  }
+  .annual p,
+  .labels,
+  .result small,
+  .more {
+    color: #47576a;
+    font-size: 14px;
+  }
+  .labels {
+    padding: 12px 0;
+    border-bottom: 1px solid #dfebe9;
+  }
+  .labels span:last-child {
+    margin-left: auto;
+  }
+  .result small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .result strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .more {
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 20px 0;
+  }
+  .filtersize {
+    margin-top: 12px;
+  }
+  .side {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+  }
+  @media (max-width: 850px) {
+    .side {
+      display: contents;
+    }
+    .ranks {
+      grid-row: 2;
+    }
+    .annual h2 {
+      width: 100%;
+    }
+    .annual .result {
+      font-size: 15px;
+    }
+    .switch button {
+      padding: 10px 4px;
+    }
+  }
+
   .panels section {
     min-width: 0;
   }
@@ -460,7 +709,7 @@
   }
   .result {
     display: grid;
-    grid-template-columns: 1.3em minmax(0, 1fr) auto;
+    grid-template-columns: 2.1em minmax(0, 1fr) minmax(min-content, auto);
     gap: 8px;
     border-bottom: 1px solid #edf0f4;
     padding: 13px 0;

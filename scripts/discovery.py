@@ -16,21 +16,29 @@ def distribution(values):
     if len(values)<30:
         return None
     bins=[0]*8
-    for pay,_,_ in values:
+    for pay,*_ in values:
         bins[min(pay//10,7)]+=1
-    return dict(median=median(v for v,_,_ in values),bins=bins)
+    return dict(median=median(row[0] for row in values),bins=bins)
+
+def size_band(n):
+    return next((limit for limit in (1000,300,30) if n>=limit),None)
 
 def board(values, ascending=False):
-    top=nsmallest(11,values,key=lambda x:(x[0] if ascending else -x[0],x[1])) if len(values)>=30 else []
+    def order(row):
+        value,key,_,count=row
+        return (value if ascending else -value,-count,key)
+
+    top=nsmallest(101,values,key=order) if len(values)>=30 else []
     rows=[]
-    for i,(value,key,name) in enumerate(top[:10]):
+    for i,(value,key,name,count) in enumerate(top[:100]):
         if not i or value!=top[i-1][0]:
             rank=i+1
-        rows.append([rank,value,key,name])
+        rows.append([rank,value,key,name,count])
     tied=0
-    if len(top)>10 and top[10][0]==top[9][0]:
-        tied=sum(v==top[9][0] for v,_,_ in values)
-    return dict(count=len(values),rows=rows,tied=tied)
+    if len(top)>100 and top[100][0]==top[99][0]:
+        tied=sum(row[0]==top[99][0] for row in values)
+    omitted=tied-sum(r[1]==top[99][0] for r in rows) if tied else 0
+    return dict(count=len(values),rows=rows,tied=tied,omitted=omitted)
 
 def generate(data,meta):
     regions=defaultdict(list)
@@ -47,14 +55,16 @@ def generate(data,meta):
             counts[area]+=1
             if count>=10 and pay and not cap:
                 salaries[pay].append(row)
+            band=size_band(count)
             for i,value in enumerate(metrics(count,pay,cap,history[-1] if history else None)):
                 if value is None:
                     continue
-                entry=(value,key,name)
-                for group in (industry,''):
-                    tables['',group,i].append(entry)
-                    if area!='미상':
-                        tables[area,group,i].append(entry)
+                entry=(value,key,name,count)
+                for size in (0,band) if band else (0,):
+                    for group in (industry,''):
+                        tables['',group,size,i].append(entry)
+                        if area!='미상':
+                            tables[area,group,size,i].append(entry)
     assert sum(counts.values())==meta['total']
     # One file per rounded salary. Both directions keep ID order within ties.
     meta['salaries']=sorted(salaries)
@@ -63,18 +73,20 @@ def generate(data,meta):
         (data/f'pay-{pay}.json').write_text(json.dumps(rows,ensure_ascii=False,separators=(',',':')))
     comparisons={}
     for name,ids in [('',[])]+list(regions.items()):
-        groups={}
-        for group in ['',*range(len(meta['labels']))]:
-            boards=[]
-            for i in range(4):
-                values=tables[name,group,i]
-                boards.append([board(values),board(values,True)])
-            stats=distribution(tables[name,group,2])
-            groups[str(group)]=dict(boards=boards,stats=stats)
-            if stats:
-                comparisons.setdefault(name,{})[str(group)]=[stats['median'],len(tables[name,group,2])]
         suffix=str(ids[0]) if ids else 'all'
-        (data/f'rank-{suffix}.json').write_text(json.dumps(groups,ensure_ascii=False))
+        for group in ['',*range(len(meta['labels']))]:
+            for size in (0,30,300,1000):
+                boards=[]
+                for i in range(4):
+                    values=tables[name,group,size,i]
+                    boards.append([board(values),board(values,True)])
+                stats=distribution(tables[name,group,size,2])
+                if stats:
+                    comparisons.setdefault(size,{}).setdefault(name,{})[str(group)]=[
+                        stats['median'],len(tables[name,group,size,2])]
+                path=data/f"rank-{suffix}-{group if group!='' else 'all'}-{size}.json"
+                path.write_text(json.dumps(dict(boards=boards,stats=stats),
+                                           ensure_ascii=False,separators=(',',':')))
     (data/'medians.json').write_text(json.dumps(comparisons,ensure_ascii=False))
     meta['areas']=[dict(name=name,ids=ids,count=counts[name]) for name,ids in regions.items()]
     (data/'meta.json').write_text(json.dumps(meta,ensure_ascii=False))

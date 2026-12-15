@@ -1,3 +1,4 @@
+import "./test-rankings.mjs";
 import { chromium, expect } from "@playwright/test";
 const base = "http://127.0.0.1:4123" + (process.env.VITE_PREFIX || "");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
@@ -63,7 +64,33 @@ try {
     await page.goto(base + "/about/");
     await expect(page.locator(".about")).toContainText("고지금액");
     await page.goto(base + "/ranking/");
+    const annual = page.locator(".annual .result");
+    await expect(annual.first()).toContainText("직원");
+    await page.getByLabel("공시 순서").selectOption("asc");
+    await expect(page).toHaveURL(/order=asc/);
+    await page.getByLabel("공시 순서").selectOption("desc");
+    await page
+      .getByRole("button", { name: "사업장 순위", exact: true })
+      .click();
     await expect(page.locator(".tiles button")).toHaveCount(16);
+    await page.getByLabel("가입자 규모").selectOption("1000");
+    const ranked = page.locator(".ranks .result");
+    for (let i = 20; i < 100; i += 20) {
+      await expect(ranked).toHaveCount(i);
+      await page.locator(".more button").click();
+    }
+    await expect(ranked).toHaveCount(100);
+    expect(
+      new Set(await ranked.evaluateAll((nodes) => nodes.map((a) => a.href)))
+        .size,
+    ).toBe(100);
+    await expect(page.locator(".more")).not.toContainText("NaN");
+    await ranked.last().click();
+    await expect(page.locator(".detail")).toBeVisible();
+    await page.goBack();
+    await expect(ranked).toHaveCount(100);
+    await expect(page.getByLabel("가입자 규모")).toHaveValue("1000");
+    await page.getByLabel("가입자 규모").selectOption("0");
     await expect(page.locator(".result").first()).toContainText("만원");
     await page.getByLabel("사업장 순서").selectOption("asc");
     await expect(page.locator(".distribution li")).toHaveCount(8);
