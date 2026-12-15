@@ -31,13 +31,13 @@
     ],
     report: [
       "기업 공시",
-      "2025년 사업보고서에 공시된 평균 급여와 직원 수, 연결 재무제표를 확인하세요.",
+      "사업보고서에 공시된 평균 급여와 직원 수, 재무제표를 확인하세요.",
     ],
   };
   const title = $derived(
     section
       ? (report
-          ? report.name + " 기업 공시"
+          ? report.name + " 기업 공시 · " + report.id
           : (company?.[1] ?? pages[section][0])) +
           " · " +
           site.name
@@ -45,7 +45,7 @@
   );
   const description = $derived(
     (report
-      ? report.name + " "
+      ? report.name + " " + report.year + "년 "
       : section === "ranking"
         ? month + " 기준, "
         : "") + pages[section][1],

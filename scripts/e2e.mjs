@@ -114,6 +114,20 @@ try {
       page.locator('script[type="application/ld+json"]'),
     ).toHaveCount(1);
     await expect(canonical).toHaveAttribute("href", origin + "/");
+    const filings = await (
+      await page.request.get(base + "/data/filings.json")
+    ).json();
+    const fresh = filings.find((r) => r.id === "00164742");
+    if (fresh) {
+      await page.goto(base + "/search/?q=" + encodeURIComponent(fresh.name));
+      await page.locator('.firms a[href$="/report/00164742/"]').click();
+      await expect(page.locator("h1")).toHaveText(fresh.name);
+      await expect(page.locator(".about")).toContainText("연간 급여 총액");
+      await expect(page.locator(".about a")).toHaveAttribute(
+        "href",
+        new RegExp(fresh.receipt + "$"),
+      );
+    }
     expect(adRequests).toBe(0);
     expect(errors).toEqual([]);
     await page.close();

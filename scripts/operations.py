@@ -316,6 +316,21 @@ def run_batch(store, api, today):
     result = None
     try:
         result = collect(store, api, today)
+        if Path("/opendart/key").is_file():
+            import os
+            from annual import collect_annual
+
+            try:
+                store.annual_hash = collect_annual(
+                    store, api.budget, today, int(os.environ.get("DART_LIMIT", "1200"))
+                )
+            except Exception as exc:
+                print(
+                    "dart stopped",
+                    type(exc).__name__,
+                    str(exc) if isinstance(exc, Stop) else "",
+                )
+                raise
     finally:
         capacity(store.root)
         snapshot(store, result, today)

@@ -10,7 +10,7 @@ from urllib.parse import urljoin, urlsplit
 root = Path("build")
 prefix = os.getenv("VITE_PREFIX", "")
 base = "https://firmdex.seorilabs.com" + prefix + "/"
-reports = json.loads(Path("src/reports.json").read_text())
+
 private = {"search/", "collection/", "compare/", "company/", "report/"}
 
 
@@ -62,9 +62,11 @@ def check():
     assert "어떤 회사가 궁금하세요?" not in (root / "about/index.html").read_text()
     assert "데이터 읽는 법" in (root / "about/index.html").read_text()
     assert 'class="result' in (root / "ranking/index.html").read_text()
+    import html as markup
+    reports=json.loads((root/"data/filings.json").read_text())
     for company in reports:
         html = (root / "report" / company["id"] / "index.html").read_text()
-        assert company["name"] in html and "연결 재무제표" in html
+        assert company["name"] in markup.unescape(html) and company["receipt"] in html and "재무제표" in html
     assert all("report/" + f["id"] + "/" in pages for f in reports), "SEO-3"
     public = set()
     titles = set()

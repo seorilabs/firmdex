@@ -3,6 +3,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      annual:
+        description: 복원한 공시 데이터 SHA-256
+        type: string
+        required: false
       coverage:
         description: 검증된 기업 데이터 집계
         required: false
@@ -31,14 +35,18 @@ jobs:
           python scripts/test_data.py
           python scripts/test_tags.py
           python -m unittest discover -s scripts -p 'test_*.py'
-          python scripts/disclosures.py
           python scripts/download.py
           python scripts/build.py
       - name: Apply verified public counts
         if: github.event_name != 'pull_request'
         env:
+          GH_TOKEN: ${{ github.token }}
+          FIRMDEX_ANNUAL: ${{ inputs.annual }}
           FIRMDEX_COVERAGE: ${{ inputs.coverage }}
-        run: python scripts/publication.py
+        run: |
+          python scripts/publication.py
+          python scripts/annual_web.py --install
+      - run: python scripts/disclosures.py
       - name: Select site path
         env:
           GH_TOKEN: ${{ github.token }}

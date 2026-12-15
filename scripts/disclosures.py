@@ -39,5 +39,8 @@ def check(f):
     print(f['name'],f['receipt'],'OK')
 
 if __name__=='__main__':
+    from annual_web import reports
+    active = {r['receipt'] for r in reports()}
     for item in json.loads(Path('src/reports.json').read_text()):
-        check(item)
+        if item['receipt'] in active:
+            check(item)

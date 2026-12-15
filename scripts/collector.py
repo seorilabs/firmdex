@@ -13,8 +13,6 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
-import duckdb
-
 
 def encode(value):
     return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
@@ -132,6 +130,8 @@ class Store:
                     revision TEXT, path TEXT, withdrawn INTEGER, input_hash TEXT,
                     PRIMARY KEY(source,entity,period,revision));
             """)
+            import duckdb
+
             self.engine = duckdb.connect(config={"threads": 2})
             self.parts.mkdir(exist_ok=True)
             known = {p for (p,) in self.db.execute("SELECT path FROM files")}
@@ -321,6 +321,11 @@ class Store:
                     "UPDATE queue SET state='done' WHERE receipt=?",
                     [(r["receipt"],) for r in rows],
                 )
+                if rows and "payroll" in rows[0]:
+                    self.db.executemany(
+                        "UPDATE annual SET state='done',result=? WHERE receipt=?",
+                        [(encode(r), r["receipt"]) for r in rows],
+                    )
             self.db.executemany("INSERT INTO versions VALUES (?,?,?,?,?,?,?)", entries)
 
     def public(self):

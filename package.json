@@ -2,12 +2,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "prebuild": "python3 scripts/discovery.py",
+    "prebuild": "python3 scripts/discovery.py && python3 scripts/annual_web.py",
     "build": "vite build",
     "dev": "vite dev",
     "preview": "vite preview",
     "postbuild": "python3 scripts/pages.py && python3 scripts/check_seo.py",
-    "predev": "python3 scripts/discovery.py"
+    "predev": "python3 scripts/discovery.py && python3 scripts/annual_web.py"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.91.0",

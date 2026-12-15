@@ -1,22 +1,60 @@
 <script lang="ts">
-  import reports from "./reports.json";
-  let { base, query = "", detail = false, f = null } = $props();
+  let {
+    base,
+    query = "",
+    detail = false,
+    f = null,
+    reports = [],
+  }: {
+    base: string;
+    query?: string;
+    detail?: boolean;
+    f?: any;
+    reports?: any[];
+  } = $props();
   const norm = (s: string) =>
     s
       .normalize("NFKC")
       .replace(/주식회사|\(주\)|\s/g, "")
       .toLowerCase();
-  let matches = $derived(
-    query && !norm(query)
-      ? []
-      : reports.filter((f) =>
-          [f.name, ...f.aliases].some((a) => norm(a).includes(norm(query))),
-        ),
-  );
+  let extra = $state<any[]>([]);
+  $effect(() => {
+    const key = norm(query);
+    extra = [];
+    if (key.length < 2) return;
+    const ctl = new AbortController();
+    const bucket = (key.charCodeAt(0) * 31 + key.charCodeAt(1)) % 64;
+    fetch(base + "/data/filing-" + bucket + ".json", { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((rows) => {
+        if (!ctl.signal.aborted)
+          extra = rows.filter(
+            (r: any) =>
+              norm(r.name).includes(key) && !reports.some((x) => x.id === r.id),
+          );
+      })
+      .catch(() => {
+        if (!ctl.signal.aborted) extra = [];
+      });
+    return () => ctl.abort();
+  });
+  const matches = $derived([
+    ...reports.filter(
+      (f) =>
+        !query ||
+        (norm(query) &&
+          [f.name, ...f.aliases].some((a) => norm(a).includes(norm(query)))),
+    ),
+    ...extra,
+  ]);
   function won(m: number) {
+    const n = Math.abs(m);
     return (
-      (m >= 1000000 ? Math.floor(m / 1000000) + "조 " : "") +
-      Math.floor((m % 1000000) / 100).toLocaleString("ko") +
+      (m < 0 ? "−" : "") +
+      (n >= 1000000
+        ? Math.floor(n / 1000000).toLocaleString("ko") + "조 "
+        : "") +
+      Math.floor((n % 1000000) / 100).toLocaleString("ko") +
       "억원"
     );
   }
@@ -24,7 +62,9 @@
 
 {#if f}
   <section class="about">
-    <small>금융감독원 DART · 2025년 사업보고서</small>
+    <small>
+      금융감독원 DART · {f.year}년 사업보고서 · {f.end.slice(4, 6)}월 결산
+    </small>
     <h1>{f.name}</h1>
     <h2>기업 공시</h2>
     <div class="line">
@@ -38,8 +78,11 @@
         {f.years}{f.years.includes("년") ? "" : "년"}
       </strong>
     </div>
-    <p>{f.note}</p>
-    <h2>연결 재무제표</h2>
+    {#if f.payroll != null}<div class="line">
+        연간 급여 총액<strong>{won(f.payroll)}</strong>
+      </div>{/if}
+    {#if f.note}<p>{f.note}</p>{/if}
+    <h2>{f.scope === "CFS" ? "연결" : "별도"} 재무제표</h2>
     <div class="line">
       {["NAVER", "카카오"].includes(f.name) ? "영업수익" : "매출액"}<strong>
         {won(f.sales)}
@@ -58,11 +101,11 @@
     공시 기업을 찾지 못했습니다. <a href={base + "/"}>홈으로</a>
   </p>
 {:else if matches.length}
-  <h2>기업 공시 <small>2025년 사업보고서</small></h2>
+  <h2>기업 공시 <small>사업보고서</small></h2>
   <div class="firms">
     {#each matches as item}
       <a href={base + "/report/" + item.id + "/"}>
-        <b>{item.name} ↗</b><small>1인 평균 급여</small><strong>
+        <b>{item.name} ↗</b><small>{item.year}년 1인 평균 급여</small><strong>
           {(item.salary * 100).toLocaleString("ko")}만원
         </strong>
       </a>
