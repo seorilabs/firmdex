@@ -179,3 +179,35 @@ class Annual(unittest.TestCase):
                 self.assertEqual(run_batch(s, Mock(), "day"), {"matched": 4})
                 snap.assert_called_once_with(s, {"matched": 4}, "day")
                 self.assertIsNone(s.annual_hash)
+
+    def test_auth_fails_job_after_existing_snapshot(self):
+        from unittest.mock import patch, Mock
+        from operations import run_batch
+
+        with tempfile.TemporaryDirectory() as root, Store(root) as s:
+            with (
+                patch("operations.collect", return_value={"matched": 4}),
+                patch("operations.capacity"),
+                patch("operations.Path.is_file", return_value=True),
+                patch("annual.collect_annual", side_effect=Stop("auth")),
+                patch("archive.snapshot") as snap,
+            ):
+                with self.assertRaises(Stop):
+                    run_batch(s, Mock(), "day")
+                snap.assert_called_once_with(s, {"matched": 4}, "day")
+                self.assertIsNone(s.annual_hash)
+
+    def test_missing_baseline_blocks_subsequent_upload(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        from annual_web import install
+
+        with (
+            patch.dict("os.environ", FIRMDEX_ANNUAL="f" * 64),
+            patch(
+                "urllib.request.urlopen", side_effect=HTTPError("", 404, "", {}, None)
+            ),
+            patch("subprocess.run", side_effect=AssertionError("unexpected download")),
+        ):
+            with self.assertRaises(HTTPError):
+                install()

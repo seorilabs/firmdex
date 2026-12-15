@@ -331,6 +331,8 @@ def run_batch(store, api, today):
                     type(exc).__name__,
                     str(exc) if isinstance(exc, Stop) else "",
                 )
+                if not isinstance(exc, Stop) or str(exc) != "quota":
+                    raise
     finally:
         capacity(store.root)
         snapshot(store, result, today)

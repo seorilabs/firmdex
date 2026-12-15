@@ -17,6 +17,8 @@ from collector import check, encode
 ROOT = Path("static/data")
 EMPTY = {"rows": [], "removed": []}
 REPO = "seorilabs/firmdex"
+# Only the verified first release can bootstrap a site without annual.json.
+FIRST_RELEASE = "e01e03a0b31806726951d149e439962c2a22e33f403d469d10c0110901e2ea6e"
 
 
 def decode(raw):
@@ -34,7 +36,7 @@ def install():
         ) as r:
             prev = decode(r.read(16 * 1024**2))
     except urllib.error.HTTPError as e:
-        if e.code != 404 or not os.getenv("FIRMDEX_ANNUAL"):
+        if e.code != 404 or os.getenv("FIRMDEX_ANNUAL") != FIRST_RELEASE:
             raise
         prev = EMPTY
     digest = os.getenv("FIRMDEX_ANNUAL", "")
