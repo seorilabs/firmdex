@@ -83,6 +83,15 @@ def status_period(outline, states, start, end):
     )
 
 
+def observation_start(row):
+    start = date.fromisoformat(row["start"])
+    end = date.fromisoformat(row["end"])
+    check(
+        start < end <= date.today() and (end.month, end.day) == (start.month, start.day)
+    )
+    return start
+
+
 def aggregate(source, filings, work):
     reports = {r["id"]: r for r in filings}
     sites = {row[0] for row in work["rows"]}
@@ -140,19 +149,16 @@ def aggregate(source, filings, work):
     for batch in source.get("observations", []):
         kind = batch["kind"]
         check((kind, batch["source"]) in [("business", "NTS"), ("legal", "registry")])
-        start = date.fromisoformat(batch["start"])
-        end = date.fromisoformat(batch["end"])
-        check(
-            (end.year - start.year) >= 1
-            and (end.month, end.day) == (start.month, start.day)
-        )
+        start = observation_start(batch)
+        seen_baseline = set()
         before = {}
         after = {}
         for key, year, status in batch["baseline"]:
             check(
-                key not in before
+                key not in seen_baseline
                 and re.fullmatch(r"\d{10}" if kind == "business" else r"\d{13}", key)
             )
+            seen_baseline.add(key)
             if status == "active" and 1800 <= year <= start.year:
                 before[key] = year
         for key, status in batch["followup"]:
@@ -197,12 +203,8 @@ def validate_export(payload, filings, work):
             {"closed", "paused"} if row["kind"] == "business" else {"dissolved"}
         )
         check(set(row) == fields | {"kind", "year", "count", "start", "end"})
-        check(
-            date.fromisoformat(row["start"])
-            < date.fromisoformat(row["end"])
-            <= date.today()
-        )
-        check(type(row["year"]) is int and 1800 <= row["year"] <= date.today().year)
+        start = observation_start(row)
+        check(type(row["year"]) is int and 1800 <= row["year"] <= start.year)
         check(all(type(row[k]) is int and row[k] >= 0 for k in fields))
         check(sum(row[k] for k in fields) == row["count"] >= 30)
     return {k: payload[k] for k in ("groups", "cohorts", "links")}

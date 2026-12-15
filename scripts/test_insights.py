@@ -89,6 +89,20 @@ class InsightTest(unittest.TestCase):
         self.assertEqual(result["groups"][0]["median"], 5100)
         self.assertIsNone(result["groups"][0]["average"])
         self.assertEqual(result["cohorts"][0]["unknown"], 28)
+        from insight_sources import validate_export, digest
+
+        payload = dict(result, receipts=digest(firms), month=work["month"])
+        for mutation in [
+            dict(end="2024-11-01"),
+            dict(year=2025),
+            dict(end="2025-10-02"),
+        ]:
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                validate_export(
+                    dict(payload, cohorts=[dict(result["cohorts"][0], **mutation)]),
+                    firms,
+                    work,
+                )
         link.update(business="0123456789", officialBusiness="0123456789")
         self.assertEqual(aggregate(src, firms, work)["links"], [("0", "a")])
         group["members"].append(("0000000000001", "다른 집단"))
