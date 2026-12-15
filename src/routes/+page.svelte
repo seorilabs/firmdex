@@ -299,7 +299,7 @@
       </a><a href={base + "/"}><Compass size={18} />탐색</a><a
         href={base + "/ranking/"}
       >
-        지역 순위
+        기업 순위
       </a><a href={base + "/collection/"}>
         <Bookmark size={18} />내 도감 {saved.length || ""}
       </a><a href={base + "/about/"} aria-label="데이터 안내">
@@ -397,7 +397,7 @@
         </div>
         {@render grid(meta.featured.slice(start, start + 4))}
         <a class="trip" href={base + "/ranking/"}>
-          <Compass />지역 탐험과 순위 <ArrowRight />
+          <Compass />연봉과 사업장 순위 <ArrowRight />
         </a>
         <Reports {base} reports={route.data.featured} />
         <h2>업종별 탐험</h2>
@@ -432,7 +432,7 @@
     {:else if page === "ranking"}<Ranking
         {meta}
         {base}
-        national={route.data.national}
+        annual={route.data.annual}
         medians={route.data.medians}
       />
     {:else if page === "report"}{#if route.params.id || legacyId !== undefined}<Reports
@@ -475,12 +475,12 @@
         </p>
         <h2>기업 공시와 지역 순위</h2>
         <p>
-          금융감독원 OpenDART 직원 현황과 사업보고서 원문을 확인한 4개 기업의
-          전사 평균 급여를 표시합니다. 사업장과 법인의 집계 범위가 다르므로
-          공시값을 국민연금 추정 순위에 합치지 않습니다.
+          금융감독원 OpenDART 직원 현황과 사업보고서 원문을 확인한 기업의 전사
+          평균 급여를 표시합니다. 사업장과 법인의 집계 범위가 다르므로 공시값을
+          국민연금 추정 순위에 합치지 않습니다.
         </p>
         <p>
-          지역 순위는 지표별 유효 표본 30곳 이상에서 선택한 순서로 10곳을
+          지역 순위는 지표별 유효 표본 30곳 이상에서 선택한 순서로 최대 100곳을
           표시합니다. 가입자 증가율과 순증 인원은 전년 동월 대비 변화입니다.
           연봉 중앙값은 사업장마다 같은 비중을 두고 계산합니다. 같은 값에는 같은
           순위를 부여합니다. 강원과 전북의 옛 명칭을 합산하며 지역 미상은 전국
