@@ -15,6 +15,7 @@
   import Seo from "../Seo.svelte";
   import Building from "../Building.svelte";
   import "./style.css";
+  import Insights from "../Insights.svelte";
   import Ranking from "../Ranking.svelte";
   import Reports from "../Reports.svelte";
   import Advertising from "../Advertising.svelte";
@@ -399,6 +400,9 @@
         <a class="trip" href={base + "/ranking/"}>
           <Compass />연봉과 사업장 순위 <ArrowRight />
         </a>
+        <a class="trip" href={base + "/insights/"}>
+          기업 인사이트 · 연봉과 실적 비교 <ArrowRight />
+        </a>
         <Reports {base} reports={route.data.featured} />
         <h2>업종별 탐험</h2>
         <div class="industries">
@@ -429,6 +433,7 @@
             더 보기
           </button>{/if}
       {/if}
+    {:else if page === "insights"}<Insights {base} {meta} />
     {:else if page === "ranking"}<Ranking
         {meta}
         {base}
@@ -520,6 +525,11 @@
               {a[3]} · {ind && !ind.includes("BIZ_NO") ? ind : "업종 미상"}
             </small>
             <h2>{a[1]}</h2>
+            <p>
+              <a href={base + "/insights/?chart=2&id=" + a[0]}>
+                가입자 변화와 추정 연봉 비교 ↗
+              </a>
+            </p>
             <div class="actions">{@render actions(a)}</div>
             <div class="line">추정 평균 연봉<strong>{money(a[6])}</strong></div>
 

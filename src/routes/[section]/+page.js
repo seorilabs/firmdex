@@ -1,6 +1,7 @@
 export const entries = () =>
   [
     "ranking",
+    "insights",
     "report",
     "company",
     "compare",

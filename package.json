@@ -2,12 +2,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "prebuild": "python3 scripts/discovery.py && python3 scripts/annual_web.py",
+    "prebuild": "python3 scripts/discovery.py && python3 scripts/annual_web.py && python3 scripts/insights.py",
     "build": "vite build",
     "dev": "vite dev",
     "preview": "vite preview",
     "postbuild": "python3 scripts/pages.py && python3 scripts/check_seo.py",
-    "predev": "python3 scripts/discovery.py && python3 scripts/annual_web.py"
+    "predev": "python3 scripts/discovery.py && python3 scripts/annual_web.py && python3 scripts/insights.py"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.91.0",

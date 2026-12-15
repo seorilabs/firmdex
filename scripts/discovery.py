@@ -48,6 +48,7 @@ def generate(data,meta):
     counts=defaultdict(int)
     tables=defaultdict(list)
     salaries=defaultdict(list)
+    growth=[]
     for path in sorted(data.glob('d*.json')):
         for key,(row,_,history,*_) in json.loads(path.read_text()).items():
             _,name,r,_,industry,count,pay,cap=row
@@ -55,6 +56,8 @@ def generate(data,meta):
             counts[area]+=1
             if count>=10 and pay and not cap:
                 salaries[pay].append(row)
+            if count>=30 and pay and not cap and history and history[-1] and history[-1]>=30:
+                growth.append([key,name,industry,count,pay*100,round((count-history[-1])*1000/history[-1])/10])
             band=size_band(count)
             for i,value in enumerate(metrics(count,pay,cap,history[-1] if history else None)):
                 if value is None:
@@ -66,6 +69,9 @@ def generate(data,meta):
                         if area!='미상':
                             tables[area,group,size,i].append(entry)
     assert sum(counts.values())==meta['total']
+    (data/'growth.json').write_text(json.dumps(dict(version=1,month=meta['months'][0],
+        prior=meta['months'][-1],rows=growth,excluded=meta['total']-len(growth)),
+        ensure_ascii=False,separators=(',',':')))
     # One file per rounded salary. Both directions keep ID order within ties.
     meta['salaries']=sorted(salaries)
     for pay,rows in salaries.items():
