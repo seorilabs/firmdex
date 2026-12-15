@@ -12,6 +12,10 @@
       "데이터 읽는 법",
       "국민연금 가입자 수와 직원 수의 차이, 추정 연봉 산식과 한계, 공시 급여의 출처를 안내합니다.",
     ],
+    insights: [
+      "기업 인사이트",
+      "공시 기업의 연봉과 근속연수, 매출과 영업이익률, 직원 수와 국민연금 가입자 변화를 그래프로 비교하세요.",
+    ],
     ranking: [
       "공시 기업 연봉과 사업장 순위",
       "사업보고서에 공시된 1인 평균 급여와 지역, 업종, 규모별 국민연금 사업장 순위를 최대 100곳까지 비교하세요.",
@@ -57,7 +61,7 @@
         ? root + "report/" + report.id + "/"
         : !section
           ? root
-          : ["about", "ranking"].includes(section)
+          : ["about", "ranking", "insights"].includes(section)
             ? root + section + "/"
             : null,
   );

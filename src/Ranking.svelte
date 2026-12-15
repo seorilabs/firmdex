@@ -206,6 +206,11 @@
   </div>
 {/snippet}
 <h1>기업 순위</h1>
+<p>
+  <a href={base + "/insights/"}>
+    기업 인사이트 · 근속과 연봉, 성장과 실적 비교 ↗
+  </a>
+</p>
 <div class="switch">
   <button
     disabled={!ready}

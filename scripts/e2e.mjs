@@ -1,4 +1,5 @@
 import "./test-rankings.mjs";
+import "./test-charts.mjs";
 import { chromium, expect } from "@playwright/test";
 const base = "http://127.0.0.1:4123" + (process.env.VITE_PREFIX || "");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
@@ -58,6 +59,35 @@ try {
     await expect(page.locator(".detail")).toHaveCount(2);
     await page.reload();
     await expect(page.locator(".detail")).toHaveCount(2);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.goto(base + "/insights/");
+    const insights = page.locator(".insights");
+    await expect(insights.locator(".card")).toContainText("만 원");
+    await insights.locator("summary").first().click();
+    await insights.getByLabel("그래프에서 찾기").fill("삼");
+    await expect(insights.locator("table")).toBeVisible();
+    await insights
+      .locator("table")
+      .getByRole("button", { name: "삼성전자", exact: true })
+      .press("Enter");
+    await expect(insights.locator(".card h3")).toHaveText("삼성전자");
+    await insights.getByLabel("인사이트 지표").selectOption("perSales");
+    await expect(insights.locator(".lineitem").first()).toContainText("만 원");
+    for (const label of ["매출과 수익성", "규모와 보상", "성장과 연봉"]) {
+      await insights.getByRole("button", { name: label, exact: true }).click();
+      await expect(insights.locator("h2").first()).toHaveText(label);
+      await expect(insights.locator(".bubble").first()).toBeVisible();
+    }
+    await insights.locator(".multi").first().click();
+    await expect(insights.locator("table")).toBeVisible();
+    await insights.getByRole("button", { name: "전체 보기" }).click();
+    await insights.locator(".lineitem").first().click();
+    await insights.locator(".card a").click();
+    await expect(page.locator(".detail")).toBeVisible();
+    await page.goBack();
+    await expect(insights.locator("h2").first()).toHaveText("성장과 연봉");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
@@ -184,10 +214,9 @@ try {
       await page.locator('.firms a[href$="/report/00164742/"]').click();
       await expect(page.locator("h1")).toHaveText(fresh.name);
       await expect(page.locator(".about")).toContainText("연간 급여 총액");
-      await expect(page.locator(".about a")).toHaveAttribute(
-        "href",
-        new RegExp(fresh.receipt + "$"),
-      );
+      await expect(
+        page.locator('.about a[href*="dart.fss.or.kr"]'),
+      ).toHaveAttribute("href", new RegExp(fresh.receipt + "$"));
     }
     expect(adRequests).toBe(0);
     expect(errors).toEqual([]);

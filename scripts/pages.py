@@ -19,7 +19,7 @@ google = (
 )
 index = "지역 및 업종 색인"
 month = meta["months"][0]
-urls = [root, root + "about/", root + "ranking/"]
+urls = [root, root + "about/", root + "ranking/",root+"insights/"]
 urls.extend(
     root + "report/" + item["id"] + "/"
     for item in json.loads((data/"filings.json").read_text())

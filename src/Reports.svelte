@@ -67,6 +67,11 @@
       금융감독원 DART · {f.year}년 사업보고서 · {f.end.slice(4, 6)}월 결산
     </small>
     <h1>{f.name}</h1>
+    <p>
+      <a href={base + "/insights/?id=" + f.id + "&year=" + f.year}>
+        근속과 연봉 비교 ↗
+      </a>
+    </p>
     <h2>기업 공시</h2>
     <div class="line">
       1인 평균 급여<strong>{(f.salary * 100).toLocaleString("ko")}만원</strong>
