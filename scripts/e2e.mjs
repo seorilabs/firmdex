@@ -63,7 +63,15 @@ try {
     ).toBe(width);
     await page.goto(base + "/about/");
     await expect(page.locator(".about")).toContainText("고지금액");
+    const staticPage = await browser.newPage({ javaScriptEnabled: false });
+    await staticPage.goto(base + "/ranking/");
+    await expect(staticPage.getByLabel("공시 순서")).toBeDisabled();
+    await expect(
+      staticPage.getByRole("button", { name: "사업장 순위", exact: true }),
+    ).toBeDisabled();
+    await staticPage.close();
     await page.goto(base + "/ranking/");
+    await expect(page.getByLabel("공시 순서")).toBeEnabled();
     const annual = page.locator(".annual .result");
     await expect(annual.first()).toContainText("직원");
     await page.getByLabel("공시 순서").selectOption("asc");

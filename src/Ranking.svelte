@@ -193,7 +193,7 @@
   <div class="more">
     <span>{board.count.toLocaleString("ko")}곳 중 {shown}곳 표시</span>
     {#if shown < board.rows.length}
-      <button onclick={() => (limit += 20)}>
+      <button disabled={!ready} onclick={() => (limit += 20)}>
         더 보기 (+{Math.min(20, board.rows.length - shown)})
       </button>
     {:else if board.tied}
@@ -208,6 +208,7 @@
 <h1>기업 순위</h1>
 <div class="switch">
   <button
+    disabled={!ready}
     aria-pressed={tab === "annual"}
     onclick={() => {
       tab = "annual";
@@ -217,6 +218,7 @@
     공시 기업 연봉
   </button>
   <button
+    disabled={!ready}
     aria-pressed={tab === "work"}
     onclick={() => {
       tab = "work";
@@ -232,6 +234,7 @@
       <h2>1인 평균 급여 {report?.count >= 100 ? "TOP 100" : ""}</h2>
       {#if years.length}
         <select
+          disabled={!ready}
           aria-label="사업연도"
           value={selectedYear}
           onchange={(e) => {
@@ -242,7 +245,12 @@
           {#each years as y}<option value={y}>{y}년</option>{/each}
         </select>
       {/if}
-      <select aria-label="공시 순서" bind:value={order} onchange={reset}>
+      <select
+        disabled={!ready}
+        aria-label="공시 순서"
+        bind:value={order}
+        onchange={reset}
+      >
         <option value="desc">높은 순 ↓</option><option value="asc">
           낮은 순 ↑
         </option>
