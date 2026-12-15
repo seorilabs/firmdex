@@ -35,7 +35,11 @@ jobs:
           python scripts/test_data.py
           python scripts/test_tags.py
           python -m unittest discover -s scripts -p 'test_*.py'
-          python scripts/download.py
+      - name: Download monthly files with cache-preserving retry
+        run: |
+          python scripts/download.py || { sleep 30; python scripts/download.py; }
+      - name: Build pension data
+        run: |
           python scripts/build.py
       - name: Apply verified public counts
         if: github.event_name != 'pull_request'
