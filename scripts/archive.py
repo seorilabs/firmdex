@@ -44,6 +44,8 @@ def snapshot(store, summary, today):
                 encrypt(src, obj)
             entries[name] = [sha, checksum(obj)]
         meta = {"stamp": stamp, "summary": summary, "files": entries}
+        if getattr(store, "annual_hash", None) and summary:
+            meta["annual"] = store.annual_hash
         manifest = Path(tmp) / "manifest.json"
         manifest.write_text(encode(meta))
         dest = out / (stamp + ".age")

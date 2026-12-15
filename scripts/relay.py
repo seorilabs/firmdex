@@ -149,6 +149,64 @@ def rotate():
                 obj.unlink()
 
 
+def annual_export(meta):
+    from archive import decrypt
+    from annual import result_file
+    import sqlite3
+
+    digest = meta["annual"]
+    check(re.fullmatch("[a-f0-9]{64}", digest))
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, (sha, cipher) in meta["files"].items():
+            if name != "index.sqlite" and not name.startswith("dart-"):
+                continue
+            obj = NAS / "objects" / (sha + ".age")
+            check(checksum(obj) == cipher)
+            decrypt(obj, root / name, IDENTITY, AGE)
+            check(checksum(root / name) == sha)
+        db = sqlite3.connect(root / "index.sqlite")
+        try:
+            check(db.execute("pragma integrity_check").fetchone() == ("ok",))
+            data = result_file(db, root)
+        finally:
+            db.close()
+        raw = encode(data).encode()
+        check(hashlib.sha256(raw).hexdigest() == digest)
+        return raw
+
+
+def upload_annual(meta):
+    raw = annual_export(meta)
+    check(len(raw) < 16 * 1024**2)
+    with tempfile.TemporaryDirectory() as tmp:
+        asset = Path(tmp) / ("annual-" + meta["annual"] + ".json")
+        asset.write_bytes(raw)
+        cmd = ["gh", "release"]
+        args = ["--repo", "seorilabs/firmdex"]
+        names = (
+            subprocess.check_output(
+                cmd
+                + [
+                    "view",
+                    "annual-data",
+                    *args,
+                    "--json",
+                    "assets",
+                    "--jq",
+                    ".assets[].name",
+                ]
+            )
+            .decode()
+            .splitlines()
+        )
+        if asset.name not in names:
+            subprocess.run(
+                cmd + ["upload", "annual-data", str(asset), *args], check=True
+            )
+        print("restored disclosures", len(json.loads(raw)["rows"]))
+
+
 def run(publish):
     mounted()
     NAS.mkdir(exist_ok=True)
@@ -189,8 +247,16 @@ def run(publish):
             state["complete_restore"] = True
     rotate()
     summary = meta["summary"]
-    if publish and summary is not None and summary != state.get("published"):
+    digest = meta.get("annual")
+    changed = bool(digest and digest != state.get("annual"))
+    if (
+        publish
+        and summary is not None
+        and (summary != state.get("published") or changed)
+    ):
         accept(summary, state.get("published"))
+        if changed:
+            upload_annual(meta)
         subprocess.run(
             [
                 "gh",
@@ -203,10 +269,13 @@ def run(publish):
                 "main",
                 "-f",
                 "coverage=" + encode(summary),
+                *(["-f", "annual=" + digest] if digest else []),
             ],
             check=True,
         )
         state["published"] = summary
+        if digest:
+            state["annual"] = digest
     temp = file.with_suffix(".partial")
     temp.write_text(encode(state))
     temp.replace(file)

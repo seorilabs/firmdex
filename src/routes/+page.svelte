@@ -12,7 +12,6 @@
   } from "@lucide/svelte";
   import { page as route } from "$app/state";
   import Seo from "../Seo.svelte";
-  import reports from "../reports.json";
   import Building from "../Building.svelte";
   import "./style.css";
   import Ranking from "../Ranking.svelte";
@@ -25,9 +24,8 @@
   const meta = $derived(route.data.meta);
   let legacyId = $state<string | null>();
   const report = $derived(
-    page === "report"
-      ? reports.find((r) => r.id === (route.params.id ?? legacyId))
-      : null,
+    route.data.filing ??
+      route.data.featured?.find((r: any) => r.id === legacyId),
   );
   let missing = $state(false);
   let q = $state(""),
@@ -369,7 +367,7 @@
         <a class="trip" href={base + "/ranking/"}>
           <Compass />지역 탐험과 순위 <ArrowRight />
         </a>
-        <Reports {base} />
+        <Reports {base} reports={route.data.featured} />
         <h2>업종별 탐험</h2>
         <div class="industries">
           {#each meta.labels as x, i}<a href={base + "/search/?g=" + i}>
@@ -378,7 +376,11 @@
         </div>
         {#if recent.length}<h2>최근 본 사업장</h2>
           {@render grid(recent)}{/if}
-      {:else}{#if q.trim().length >= 2}<Reports {base} query={q} />{/if}
+      {:else}{#if q.trim().length >= 2}<Reports
+            {base}
+            reports={route.data.featured}
+            query={q}
+          />{/if}
         <h2>사업장 검색 결과</h2>
         {@render grid(items)}
         {#if more}<button

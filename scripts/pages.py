@@ -22,7 +22,7 @@ month = meta["months"][0]
 urls = [root, root + "about/", root + "ranking/"]
 urls.extend(
     root + "report/" + item["id"] + "/"
-    for item in json.loads(Path("src/reports.json").read_text())
+    for item in json.loads((data/"filings.json").read_text())
 )
 
 
