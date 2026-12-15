@@ -6,6 +6,8 @@ class InsightTest(unittest.TestCase):
     def test_years(self):
         self.assertEqual(tenure("6년 3개월"), 6.25)
         self.assertEqual(tenure("2년"), 2)
+        self.assertEqual(tenure("13.4년"), 13.4)
+        self.assertEqual(tenure("3개월"), 0.25)
         self.assertEqual(tenure("3.4"), 3.4)
         self.assertIsNone(tenure("1년 15개월"))
         self.assertIsNone(tenure("-"))
@@ -46,6 +48,8 @@ class InsightTest(unittest.TestCase):
         x = extras(f, {"r": ["26", [0, -1000000], [4000000, -2000000]]})
         self.assertEqual(x["perProfit"], -50)
         self.assertEqual(x["separateMargin"], -50)
+        del f["payroll"]
+        self.assertIsNone(extras(f, {})["payroll"])
 
     def test_private_boundary(self):
         from insight_sources import aggregate

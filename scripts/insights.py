@@ -35,8 +35,10 @@ SECTORS = [
 
 def tenure(value):
     value = value.strip()
-    if re.fullmatch(r"\d+(?:\.\d+)?", value):
-        return float(value)
+    if re.fullmatch(r"\d+(?:\.\d+)?년?", value):
+        return float(value.removesuffix("년"))
+    if re.fullmatch(r"\d+개월", value):
+        return int(value.removesuffix("개월")) / 12
     m = re.fullmatch(r"(\d+)년\s*(?:(\d+)개월)?", value)
     if m and int(m[2] or 0) < 12:
         return int(m[1]) + int(m[2] or 0) / 12
@@ -108,7 +110,7 @@ def extras(f, review):
         pay=f["salary"] * 100,
         staff=f["employees"],
         years=tenure(f["years"]),
-        payroll=f["payroll"] / 100,
+        payroll=f["payroll"] / 100 if f.get("payroll") is not None else None,
         sales=sales / 1e8,
         profit=profit / 1e8,
         margin=profit * 100 / sales if sales > 0 else None,
