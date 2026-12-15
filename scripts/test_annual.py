@@ -163,3 +163,19 @@ class Annual(unittest.TestCase):
             next(s.parts.glob("*.parquet")).write_bytes(b"bad")
             with self.assertRaises(ValueError):
                 result_file(s.db, s.parts)
+
+    def test_quota_keeps_existing_summary(self):
+        from unittest.mock import patch, Mock
+        from operations import run_batch
+
+        with tempfile.TemporaryDirectory() as root, Store(root) as s:
+            with (
+                patch("operations.collect", return_value={"matched": 4}),
+                patch("operations.capacity"),
+                patch("operations.Path.is_file", return_value=True),
+                patch("annual.collect_annual", side_effect=Stop("quota")),
+                patch("archive.snapshot") as snap,
+            ):
+                self.assertEqual(run_batch(s, Mock(), "day"), {"matched": 4})
+                snap.assert_called_once_with(s, {"matched": 4}, "day")
+                self.assertIsNone(s.annual_hash)

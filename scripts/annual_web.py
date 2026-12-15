@@ -34,7 +34,7 @@ def install():
         ) as r:
             prev = decode(r.read(16 * 1024**2))
     except urllib.error.HTTPError as e:
-        if e.code != 404:
+        if e.code != 404 or not os.getenv("FIRMDEX_ANNUAL"):
             raise
         prev = EMPTY
     digest = os.getenv("FIRMDEX_ANNUAL", "")

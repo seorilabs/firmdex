@@ -313,6 +313,7 @@ def collect(store, api, today):
 def run_batch(store, api, today):
     from archive import snapshot
 
+    store.annual_hash = None
     result = None
     try:
         result = collect(store, api, today)
@@ -330,7 +331,6 @@ def run_batch(store, api, today):
                     type(exc).__name__,
                     str(exc) if isinstance(exc, Stop) else "",
                 )
-                raise
     finally:
         capacity(store.root)
         snapshot(store, result, today)

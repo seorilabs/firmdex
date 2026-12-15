@@ -32,3 +32,9 @@ Atlas가 13개월을 가공하고 독립 Chromium 검사로 정적 빌드를 검
 GitHub Pages에서의 수익화 적합성, 루트 사이트 승인, 개인정보 및 적용 지역별 동의 요건, 자동 광고 비활성화와 수동 광고 단위를 확인하기 전에는 ADSENSE_APPROVED를 설정하지 않는다. 승인 후 GitHub Actions 변수 ADSENSE_CLIENT와 ADSENSE_SLOT에 공개 게시자 ID와 단위 번호를 설정하고 ADSENSE_APPROVED를 true로 지정해 재빌드한다. 중단 시 승인 변수를 제거하고 수동으로 다시 배포한다. 수집과 비교, 검색에는 광고를 삽입하지 않는다.
 
 광고 동의 검사는 공개하지 않는 로컬 개발 서버에서만 수행한다. VITE_ADSENSE_APPROVED=true, VITE_ADSENSE_CLIENT=ca-pub-0000000000000000, VITE_ADSENSE_SLOT=0000000000으로 npm run dev -- --port 4124를 실행하고 node scripts/ad-consent.mjs로 외부 요청을 가로채 동의 전후를 검사한다.
+
+### 사업보고서 자동 갱신
+
+최초 배포 전 저장소 관리자가 `gh release create annual-data --target main --prerelease --latest=false --title '기업도감 검증 공시 데이터' --notes '복원 검증을 통과한 공시 요약'`을 한 번 실행한다. 일반 웹 릴리스와 분리해 유지한다. 첫 배포는 복원한 파일의 SHA-256을 지정한다. 기존 공개본도 입력 해시도 없으면 빌드가 중단된다.
+
+수집기는 매일 한국시간 03시에 신규 접수와 과거 자료를 처리한다. `dart stopped`가 기록되면 해당 회차 공시 게시를 건너뛰고 기존 집계만 갱신한다. 재개 시 처리 대기 건부터 이어간다. 장애 시 수집기에서 공시 전용 볼륨과 마운트를 함께 해제하고 Atlas에서 마지막 정상 공개본의 해시로 재검증한다. 공개본보다 기업이 줄어들면 철회 내역을 확인해야 한다. 백업과 이전 데이터 파일은 유지한다.

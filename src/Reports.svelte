@@ -49,6 +49,7 @@
   ]);
   function won(m: number) {
     const n = Math.abs(m);
+    if (n < 100) return m === 0 ? "0원" : m.toLocaleString("ko") + "백만원";
     return (
       (m < 0 ? "−" : "") +
       (n >= 1000000
@@ -90,8 +91,8 @@
     </div>
     <div class="line">영업이익<strong>{won(f.profit)}</strong></div>
     <p>
-      억원 미만은 생략합니다. 직원 현황은 해당 법인 기준이며 연결 재무제표에는
-      종속기업이 포함됩니다.
+      1억원 이상은 억원 단위로 내림해 표시합니다. 직원 현황은 해당 법인 기준이며
+      연결 재무제표에는 종속기업이 포함됩니다.
     </p>
     <a href={"https://dart.fss.or.kr/dsaf001/main.do?rcpNo=" + f.receipt}>
       사업보고서 원문 ↗
