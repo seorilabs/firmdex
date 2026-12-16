@@ -53,6 +53,7 @@ def page(path, title, html):
             + json.dumps(crumbs, ensure_ascii=False).replace("<", "\\u003c")
             + "</script>"
         )
+    nav += f'<a href="{base}/insights/">기업 인사이트</a>'
     (
         dest / "index.html"
     ).write_text(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">

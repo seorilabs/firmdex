@@ -391,7 +391,8 @@ summary {
   nav a {
     gap: 4px;
   }
-  nav a:nth-child(2) {
+  .explore-link,
+  .insights-prefix {
     display: none;
   }
   main {
@@ -543,7 +544,12 @@ summary {
     gap: 8px;
     font-size: 13px;
   }
-  nav a:nth-child(4) svg {
+  .collection-link svg {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .brand i {
     display: none;
   }
 }

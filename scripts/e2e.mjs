@@ -25,6 +25,21 @@ try {
       await page.evaluate(() => window.dataLayer[0][2].analytics_storage),
     ).toBe("denied");
     await expect(page.locator("article")).toHaveCount(4);
+    const nav = page.locator("header nav");
+    const shortcut = nav.getByRole("link", {
+      name: "기업 인사이트",
+      exact: true,
+    });
+    async function checkShortcut() {
+      const previous = page.url();
+      await expect(shortcut).toBeVisible();
+      await shortcut.press("Enter");
+      await expect(page.locator(".insights .card")).toContainText("만 원");
+      await page.goBack();
+      await expect(page).toHaveURL(previous);
+    }
+    await expect(shortcut).toHaveText("기업 인사이트");
+    await checkShortcut();
     await page.getByLabel("기업명").fill("삼성전자");
     await page.getByLabel("가입자 규모").selectOption("1000");
     await page.getByLabel("기업명").press("Enter");
@@ -43,9 +58,25 @@ try {
       page.url().replace(base, origin),
     );
     await expect(page).toHaveTitle(/삼성전자/);
+    await checkShortcut();
     await page.getByText("수집", { exact: true }).click();
-    await page.goto(base + "/collection/");
+    await nav.getByRole("link", { name: /내 도감/ }).click();
     await expect(first).toContainText("삼성전자");
+    await checkShortcut();
+    await expect(first).toContainText("삼성전자");
+    for (const size of width === 360 ? [320, 360, 420, 768, 360] : [width]) {
+      await page.setViewportSize({ width: size, height: 850 });
+      expect(await shortcut.innerText()).toBe(
+        size <= 700 ? "인사이트" : "기업 인사이트",
+      );
+      expect(
+        await nav.evaluate(
+          (n) =>
+            n.scrollWidth <= n.clientWidth &&
+            [...n.children].every((a) => a.clientHeight <= 37),
+        ),
+      ).toBe(true);
+    }
     await page.reload();
     await expect(first).toContainText("삼성전자");
     await page.goto(base + "/");
@@ -99,8 +130,13 @@ try {
     await expect(
       staticPage.getByRole("button", { name: "사업장 순위", exact: true }),
     ).toBeDisabled();
+    await staticPage.goto(base + "/explore/");
+    await expect(
+      staticPage.locator("nav").getByRole("link", { name: "기업 인사이트" }),
+    ).toHaveAttribute("href", (process.env.VITE_PREFIX || "") + "/insights/");
     await staticPage.close();
-    await page.goto(base + "/ranking/");
+    await nav.getByRole("link", { name: "기업 순위" }).click();
+    await checkShortcut();
     await expect(page.getByLabel("공시 순서")).toBeEnabled();
     const annual = page.locator(".annual .result");
     await expect(annual.first()).toContainText("직원");
