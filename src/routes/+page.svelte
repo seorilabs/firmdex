@@ -297,11 +297,14 @@
     <nav>
       <a class="brand" href={base + "/"}>
         <i><BookOpen size={23} /></i>기업도감
-      </a><a href={base + "/"}><Compass size={18} />탐색</a><a
-        href={base + "/ranking/"}
+      </a><a class="explore-link" href={base + "/"}>
+        <Compass size={18} />탐색
+      </a><a href={base + "/ranking/"}> 기업 순위 </a><a
+        href={base + "/insights/"}
+        aria-label="기업 인사이트"
       >
-        기업 순위
-      </a><a href={base + "/collection/"}>
+        <span><span class="insights-prefix">기업{" "}</span>인사이트</span>
+      </a><a class="collection-link" href={base + "/collection/"}>
         <Bookmark size={18} />내 도감 {saved.length || ""}
       </a><a href={base + "/about/"} aria-label="데이터 안내">
         <Info size={20} />
