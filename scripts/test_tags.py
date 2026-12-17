@@ -8,6 +8,7 @@ class Tags(HTMLParser):
         super().__init__()
         self.in_head = False
         self.verifications = []
+        self.naver = []
         self.containers = []
 
     def handle_starttag(self, tag, attrs):
@@ -16,6 +17,8 @@ class Tags(HTMLParser):
             self.in_head = True
         if self.in_head and a.get("name") == "google-site-verification":
             self.verifications.append(a["content"])
+        if self.in_head and a.get("name") == "naver-site-verification":
+            self.naver.append(a["content"])
         if self.in_head and "googletagmanager.com/gtm.js" in a.get("src", ""):
             assert "async" in a
             self.containers.append(a["src"])
@@ -36,6 +39,7 @@ for path in paths:
     html = path.read_text()
     page.feed(html)
     assert page.verifications == ["FtLTgB38pDEj44uwkBu1VmWeYTh-OXeX5aVqhCqbvCE"], path
+    assert page.naver == ["c140a59c3432d82cfe4d3b995ab96c16e3197fab"], path
     assert page.containers == [
         "https://www.googletagmanager.com/gtm.js?id=GTM-MZMTZLKQ"
     ], path

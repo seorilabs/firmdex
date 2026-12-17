@@ -134,6 +134,24 @@ try {
     await expect(
       staticPage.locator("nav").getByRole("link", { name: "기업 인사이트" }),
     ).toHaveAttribute("href", (process.env.VITE_PREFIX || "") + "/insights/");
+    await staticPage.setViewportSize({ width, height: 900 });
+    const listed = await (
+      await staticPage.request.get(base + "/data/filings.json")
+    ).json();
+    const filingLinks = staticPage.locator('a[href*="/report/"]');
+    await expect(filingLinks).toHaveCount(listed.length);
+    await expect(staticPage.locator('a[href="g0/"]')).toBeVisible();
+    await expect(staticPage.locator('a[href="r0/"]')).toBeVisible();
+    expect(
+      await staticPage.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    const company = (await filingLinks.last().innerText()).replace(
+      / · \d{8}$/,
+      "",
+    );
+    await filingLinks.last().click();
+    await expect(staticPage).toHaveURL(/\/report\/\d{8}\/$/);
+    await expect(staticPage.locator("h1")).toHaveText(company);
     await staticPage.close();
     await nav.getByRole("link", { name: "기업 순위" }).click();
     await checkShortcut();

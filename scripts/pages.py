@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from collections import Counter
 from html import escape
 from pathlib import Path
 from xml.etree.ElementTree import Element, ElementTree, SubElement
@@ -11,19 +12,17 @@ data = build / "data"
 meta = json.loads((data / "meta.json").read_text())
 site = json.loads(Path("src/site.json").read_text())
 root = site["origin"] + base + "/"
-google = (
+tags = (
     Path("src/app.html")
     .read_text()
-    .split("<!-- google-start -->")[1]
-    .split("<!-- google-end -->")[0]
+    .split("<!-- tags-start -->")[1]
+    .split("<!-- tags-end -->")[0]
 )
 index = "지역 및 업종 색인"
 month = meta["months"][0]
 urls = [root, root + "about/", root + "ranking/",root+"insights/"]
-urls.extend(
-    root + "report/" + item["id"] + "/"
-    for item in json.loads((data/"filings.json").read_text())
-)
+filings = json.loads((data / "filings.json").read_text())
+urls.extend(root + "report/" + item["id"] + "/" for item in filings)
 
 
 def page(path, title, html):
@@ -58,7 +57,7 @@ def page(path, title, html):
         dest / "index.html"
     ).write_text(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-{google}<title>{heading}</title>
+{tags}<title>{heading}</title>
 <link rel="icon" type="image/svg+xml" href="{base}/favicon.svg">
 <link rel="canonical" href="{url}">
 <meta name="description" content="{description}">
@@ -96,6 +95,13 @@ for key, field, title in [("g", 4, "업종별"), ("r", 2, "지역별")]:
             label + " 사업장",
             f'<p>도감에 등록된 사업장 {len(subset):,}곳</p>{sample}<p><a href="{base}/search/?{key}={i}">전체 탐색</a></p>',
         )
+names = Counter(f["name"] for f in filings)
+links += (
+    f"<h2>공시 기업</h2><p>금융감독원 DART 사업보고서를 확인한 기업 {len(filings):,}곳</p>"
+)
+for f in sorted(filings, key=lambda f: (f["name"], f["id"])):
+    label = f["name"] + (" · " + f["id"] if names[f["name"]] > 1 else "")
+    links += f'<a href="{base}/report/{f["id"]}/">{escape(label)}</a>'
 page("", index, links)
 sitemap = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
 for url in sorted(urls):

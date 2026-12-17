@@ -108,6 +108,28 @@ def check():
                 ), (route, href)
     locs = [el.text for el in ET.parse(root / "sitemap.xml").iterfind("{*}url/{*}loc")]
     assert sorted(public) == sorted(locs), "SEO-5"
+    # Only crawlable links in public HTML count. Sitemap entries alone do not.
+    reached, queue = {""}, [""]
+    while queue:
+        route = queue.pop()
+        for href in pages[route].links:
+            url = urlsplit(urljoin(base + route, href))
+            target = url.path[len(prefix) + 1 :]
+            if base + target in public and url._replace(
+                query="", fragment=""
+            ).geturl() == base + target and target not in reached:
+                reached.add(target)
+                queue.append(target)
+    orphans = sorted(public - {base + route for route in reached})
+    assert not orphans, ("unlinked pages", len(orphans), orphans[:3])
+    listed = [
+        href
+        for href in pages["explore/"].links
+        if href.startswith(prefix + "/report/")
+    ]
+    assert sorted(listed) == sorted(
+        prefix + "/report/" + f["id"] + "/" for f in reports
+    ), "filing links"
     assert "Sitemap: " + base + "sitemap.xml" in (root / "robots.txt").read_text()
     assert ET.parse(root / "favicon.svg").getroot().get("viewBox") == "0 0 96 96"
     assert (root / "share.png").read_bytes()[16:24] == bytes.fromhex("000004b000000276")
