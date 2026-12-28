@@ -1,6 +1,7 @@
 <script lang="ts">
   import site from "./site.json";
-  let { section, company, report, missing, month } = $props();
+  let { section, company, report, comparison, namesake, missing, month } =
+    $props();
   const base = import.meta.env.VITE_PREFIX || "";
   const root = site.origin + base + "/";
   const pages: Record<string, [string, string]> = {
@@ -41,18 +42,35 @@
   const title = $derived(
     section
       ? (report
-          ? report.name + " 기업 공시 · " + report.id
+          ? report.name +
+            (namesake ? " (" + report.id + ")" : "") +
+            " 평균 급여와 직원 수 · " +
+            report.year +
+            "년 공시"
           : (company?.[1] ?? pages[section][0])) +
           " · " +
           site.name
       : pages[""][0],
   );
   const description = $derived(
-    (report
-      ? report.name + " " + report.year + "년 "
-      : section === "ranking"
-        ? month + " 기준, "
-        : "") + pages[section][1],
+    report
+      ? report.name +
+          "의 " +
+          report.year +
+          "년 1인 평균 급여는 " +
+          (report.salary * 100).toLocaleString("ko") +
+          "만원, 직원 수는 " +
+          report.employees.toLocaleString("ko") +
+          "명입니다. " +
+          (comparison
+            ? "같은 해 공시 기업 " +
+              comparison.count.toLocaleString("ko") +
+              "곳 중 급여 " +
+              comparison.salary.rank.toLocaleString("ko") +
+              "위입니다. "
+            : "") +
+          "평균 근속연수와 재무제표도 확인하세요."
+      : (section === "ranking" ? month + " 기준, " : "") + pages[section][1],
   );
   const canonical = $derived(
     company
