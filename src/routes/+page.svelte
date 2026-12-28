@@ -229,6 +229,8 @@
   section={page}
   company={page === "company" ? details[0]?.[0] : null}
   {report}
+  comparison={route.data.comparison}
+  namesake={route.data.namesake}
   {missing}
   month={meta.months[0]}
 />
@@ -447,6 +449,7 @@
           {base}
           detail
           f={report}
+          comparison={route.data.comparison}
         />{/if}
     {:else if page === "collection"}<h1>내 도감</h1>
       <p>이 브라우저에 수집한 사업장입니다.</p>
@@ -485,7 +488,9 @@
         <p>
           금융감독원 OpenDART 직원 현황과 사업보고서 원문을 확인한 기업의 전사
           평균 급여를 표시합니다. 사업장과 법인의 집계 범위가 다르므로 공시값을
-          국민연금 추정 순위에 합치지 않습니다.
+          국민연금 추정 순위에 합치지 않습니다. 공시 페이지의 중앙값과 순위는
+          업종 구분 없이 같은 사업연도 공시끼리 계산하고, 30곳 미만이면 표시하지
+          않습니다.
         </p>
         <p>
           지역 순위는 지표별 유효 표본 30곳 이상에서 선택한 순서로 최대 100곳을
@@ -529,7 +534,7 @@
             </small>
             <h2>{a[1]}</h2>
             <p>
-              <a href={base + "/insights/?chart=2&id=" + a[0]}>
+              <a href={base + "/insights/#chart=2&id=" + a[0]}>
                 가입자 변화와 추정 연봉 비교 ↗
               </a>
             </p>

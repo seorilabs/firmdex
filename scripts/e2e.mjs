@@ -1,5 +1,6 @@
 import "./test-rankings.mjs";
 import "./test-charts.mjs";
+import "./test-peers.mjs";
 import { chromium, expect } from "@playwright/test";
 const base = "http://127.0.0.1:4123" + (process.env.VITE_PREFIX || "");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
@@ -117,6 +118,14 @@ try {
     await insights.locator(".lineitem").first().click();
     await insights.locator(".card a").click();
     await expect(page.locator(".detail")).toBeVisible();
+    const site = await page.locator(".detail h2").innerText();
+    await page
+      .getByRole("link", { name: "가입자 변화와 추정 연봉 비교" })
+      .click();
+    await expect(insights.locator("h2").first()).toHaveText("성장과 연봉");
+    await expect(insights.locator(".card h3")).toHaveText(site);
+    await page.goBack();
+    await expect(page.locator(".detail h2")).toHaveText(site);
     await page.goBack();
     await expect(insights.locator("h2").first()).toHaveText("성장과 연봉");
     expect(
@@ -139,12 +148,31 @@ try {
       await staticPage.request.get(base + "/data/filings.json")
     ).json();
     const filingLinks = staticPage.locator('a[href*="/report/"]');
-    await expect(filingLinks).toHaveCount(listed.length);
+    const fits = async () =>
+      expect(
+        await staticPage.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    await expect(filingLinks).toHaveCount(0);
     await expect(staticPage.locator('a[href="g0/"]')).toBeVisible();
     await expect(staticPage.locator('a[href="r0/"]')).toBeVisible();
-    expect(
-      await staticPage.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+    await fits();
+    const lists = await staticPage
+      .locator('a[href^="c"]')
+      .evaluateAll((links) => links.map((a) => [a.href, a.textContent]));
+    const found = [];
+    for (const [href, label] of lists) {
+      await staticPage.goto(href);
+      const ids = await filingLinks.evaluateAll((links) =>
+        links.map((a) => a.href.split("/").at(-2)),
+      );
+      expect(label).toContain(" " + ids.length.toLocaleString("ko") + "곳");
+      await expect(staticPage.locator("body")).toContainText(
+        "DART 사업보고서 기준",
+      );
+      await fits();
+      found.push(...ids);
+    }
+    expect(found.sort()).toEqual(listed.map((r) => r.id).sort());
     const company = (await filingLinks.last().innerText()).replace(
       / · \d{8}$/,
       "",
@@ -271,6 +299,55 @@ try {
       await expect(
         page.locator('.about a[href*="dart.fss.or.kr"]'),
       ).toHaveAttribute("href", new RegExp(fresh.receipt + "$"));
+    }
+    for (const year of new Set(filings.map((r) => r.year))) {
+      const group = filings.filter((r) => r.year === year);
+      const compared = group.length >= 30;
+      const target = group.reduce((a, b) => (b.salary < a.salary ? b : a));
+      await page.goto(base + "/report/" + target.id + "/");
+      await expect(page).toHaveTitle(new RegExp(year + "년 공시 · 기업도감$"));
+      await expect(page.locator(".about table")).toHaveCount(compared ? 1 : 0);
+      if (compared) {
+        const rank = 1 + group.filter((r) => r.salary > target.salary).length;
+        const row = page.locator(".about tbody tr");
+        await expect(row).toHaveCount(3);
+        await expect(row.first()).toContainText(
+          (target.salary * 100).toLocaleString("ko") + "만원",
+        );
+        await expect(row.first()).toContainText(
+          rank.toLocaleString("ko") + "위",
+        );
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+          "content",
+          new RegExp("급여 " + rank.toLocaleString("ko") + "위"),
+        );
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+        const similar = page.locator(".about li a").first();
+        const name = await similar.innerText();
+        await similar.click();
+        await expect(page.locator("h1")).toHaveText(name);
+        await page.goBack();
+      }
+      await expect(page.locator("h1")).toHaveText(target.name);
+      const report = page.url();
+      await page.getByRole("link", { name: "근속과 연봉 비교" }).click();
+      await expect(insights.locator(".card h3")).toHaveText(target.name);
+      await expect(insights.locator(".card")).toContainText(
+        (target.salary * 100).toLocaleString("ko"),
+      );
+      await page.goBack();
+      await expect(page).toHaveURL(report);
+      // Addresses shared before the fragment links keep working.
+      for (const anchor of ["", "#top"]) {
+        await page.goto(base + "/insights/");
+        await page.goto(
+          base + "/insights/?id=" + target.id + "&year=" + target.year + anchor,
+        );
+        await expect(insights.locator(".card h3")).toHaveText(target.name);
+      }
+      await expect(canonical).toHaveAttribute("href", origin + "/insights/");
     }
     expect(adRequests).toBe(0);
     expect(errors).toEqual([]);

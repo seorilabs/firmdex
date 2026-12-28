@@ -6,6 +6,8 @@ from html import escape
 from pathlib import Path
 from xml.etree.ElementTree import Element, ElementTree, SubElement
 
+from initials import GROUPS, initial
+
 base = os.getenv("VITE_PREFIX", "")
 build = Path("build")
 data = build / "data"
@@ -25,14 +27,15 @@ filings = json.loads((data / "filings.json").read_text())
 urls.extend(root + "report/" + item["id"] + "/" for item in filings)
 
 
-def page(path, title, html):
+def page(path, title, html, summary=None, source=f"국민연금공단 {month} 기준"):
     dest = build / "explore" / path
     dest.mkdir(parents=True, exist_ok=True)
     url = root + "explore/" + (path + "/" if path else "")
     urls.append(url)
     heading = escape(title + " · " + site["name"])
     description = escape(
-        f"국민연금 {month} 기준 {title} 목록에서 사업장 규모와 추정 평균 연봉을 살펴보세요."
+        summary
+        or f"국민연금 {month} 기준 {title} 목록에서 사업장 규모와 추정 평균 연봉을 살펴보세요."
     )
     nav = f'<a href="{base}/">기업도감 홈</a>'
     schema = ""
@@ -71,7 +74,7 @@ def page(path, title, html):
 <meta name="twitter:card" content="summary_large_image">
 {schema}
 <style>body{{background:#f5faf8;color:#142c39;font:17px/1.65 system-ui;max-width:800px;margin:5% auto;padding:20px}}a{{display:inline-block;color:#096655;background:white;border-radius:12px;margin:4px;padding:12px;text-decoration:none}}</style></head><body>
-<nav>{nav}</nav><h1>{escape(title)}</h1>{html}<p>국민연금공단 {escape(month)} 기준</p></body></html>""")
+<nav>{nav}</nav><h1>{escape(title)}</h1>{html}<p>{escape(source)}</p></body></html>""")
 
 
 rows = []
@@ -99,9 +102,25 @@ names = Counter(f["name"] for f in filings)
 links += (
     f"<h2>공시 기업</h2><p>금융감독원 DART 사업보고서를 확인한 기업 {len(filings):,}곳</p>"
 )
+lists = {}
 for f in sorted(filings, key=lambda f: (f["name"], f["id"])):
     label = f["name"] + (" · " + f["id"] if names[f["name"]] > 1 else "")
-    links += f'<a href="{base}/report/{f["id"]}/">{escape(label)}</a>'
+    lists.setdefault(initial(f["name"]), []).append(
+        f'<a href="{base}/report/{f["id"]}/">{escape(label)}</a>'
+    )
+for i, group in enumerate(GROUPS):
+    if group not in lists:
+        continue
+    count = f"{len(lists[group]):,}곳"
+    links += f'<a href="c{i}/">{group} {count}</a>'
+    page(
+        f"c{i}",
+        f"공시 기업 {group}",
+        f"<p>금융감독원 DART 사업보고서를 확인한 기업 {count}</p>"
+        + "".join(lists[group]),
+        f"금융감독원 DART 사업보고서를 확인한 공시 기업 {group} 목록 {count}입니다. 기업별 평균 급여와 직원 수, 재무제표를 확인하세요.",
+        "금융감독원 DART 사업보고서 기준",
+    )
 page("", index, links)
 sitemap = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
 for url in sorted(urls):

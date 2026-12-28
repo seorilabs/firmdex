@@ -3,6 +3,7 @@
 import json
 import os
 import xml.etree.ElementTree as ET
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -122,14 +123,41 @@ def check():
                 queue.append(target)
     orphans = sorted(public - {base + route for route in reached})
     assert not orphans, ("unlinked pages", len(orphans), orphans[:3])
+    # Each filing appears once, in one first-letter list.
     listed = [
         href
-        for href in pages["explore/"].links
+        for route, page in pages.items()
+        if route.startswith("explore/")
+        for href in page.links
         if href.startswith(prefix + "/report/")
     ]
     assert sorted(listed) == sorted(
         prefix + "/report/" + f["id"] + "/" for f in reports
     ), "filing links"
+    assert not any(
+        href.startswith(prefix + "/report/") for href in pages["explore/"].links
+    ), "filing lists"
+    sources = {f["id"]: set() for f in reports}
+    for f in reports:
+        for href in pages["report/" + f["id"] + "/"].links:
+            if href.startswith(prefix + "/report/"):
+                sources[href.split("/")[-2]].add(f["id"])
+    years = Counter(f["year"] for f in reports)
+    for f in reports:
+        html = (root / "report" / f["id"] / "index.html").read_text()
+        compared = years[f["year"]] >= 30
+        assert ("같은 해 공시 기업과 비교" in html) == compared, ("comparison", f["id"])
+        assert len(sources[f["id"]] - {f["id"]}) >= (5 if compared else 0), (
+            "filing neighbours",
+            f["id"],
+        )
+        title = pages["report/" + f["id"] + "/"].tags["title"][0]
+        assert f["name"] in title and str(f["year"]) + "년 공시" in title, f["id"]
+    # A query on the insights page would look like one more page to crawlers.
+    for route, page in pages.items():
+        assert not any(
+            href.startswith(prefix + "/insights/?") for href in page.links
+        ), ("insights query", route)
     assert "Sitemap: " + base + "sitemap.xml" in (root / "robots.txt").read_text()
     assert ET.parse(root / "favicon.svg").getroot().get("viewBox") == "0 0 96 96"
     assert (root / "share.png").read_bytes()[16:24] == bytes.fromhex("000004b000000276")
