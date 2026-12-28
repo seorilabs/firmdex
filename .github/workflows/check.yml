@@ -1,6 +1,8 @@
 name: Atlas
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       annual:
