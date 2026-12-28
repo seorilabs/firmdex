@@ -22,33 +22,38 @@ function measure(rows, read) {
   };
 }
 
-// The two closest filings on each side. Links go both ways, so the first and
-// last filings in the order also receive links from the ones they show.
-function nearest(rows, key, tie) {
+// Two filings on each side in this order, passing over any in `linked`. Links go
+// both ways, so filings at either end also receive links from the ones they show.
+function nearest(rows, key, tie, linked) {
   const sorted = [...rows].sort(
     (a, b) => b[key] - a[key] || b[tie] - a[tie] || a.id.localeCompare(b.id),
   );
-  const found = sorted.map(() => new Set());
-  sorted.forEach((_, i) => {
-    const start = Math.max(0, Math.min(i - 2, sorted.length - 5));
-    for (let j = start; j < start + 5; j++)
-      if (j !== i) {
-        found[i].add(j);
-        found[j].add(i);
-      }
+  const place = new Map(sorted.map((r, i) => [r, i]));
+  const found = new Map(sorted.map((r) => [r, new Set()]));
+  sorted.forEach((row, i) => {
+    const rest = sorted.filter((r) => r !== row && !linked?.get(row).has(r));
+    const before = rest.filter((r) => place.get(r) < i).length;
+    const start = Math.max(0, Math.min(before - 2, rest.length - 4));
+    for (const other of rest.slice(start, start + 4)) {
+      found.get(row).add(other);
+      found.get(other).add(row);
+    }
   });
-  return new Map(
-    sorted.map((row, i) => [
-      row.id,
-      [...found[i]]
-        .sort((a, b) => a - b)
-        .map((j) => {
-          const { id, name, employees, salary } = sorted[j];
-          return { id, name, employees, salary };
-        }),
-    ]),
-  );
+  for (const [row, others] of found)
+    found.set(
+      row,
+      new Set([...others].sort((a, b) => place.get(a) - place.get(b))),
+    );
+  return found;
 }
+
+const brief = (rows) =>
+  Array.from(rows, ({ id, name, employees, salary }) => ({
+    id,
+    name,
+    employees,
+    salary,
+  }));
 
 export function compareFilings(records, tenure) {
   const result = new Map();
@@ -58,14 +63,17 @@ export function compareFilings(records, tenure) {
     const employees = measure(rows, (r) => r.employees);
     const years = measure(rows, (r) => tenure.get(r.id));
     const bySize = nearest(rows, "employees", "salary");
-    const byPay = nearest(rows, "salary", "employees");
+    const byPay = nearest(rows, "salary", "employees", bySize);
     for (const r of rows)
       result.set(r.id, {
         count: rows.length,
         salary: salary(r),
         employees: employees(r),
         years: years(r),
-        similar: { employees: bySize.get(r.id), salary: byPay.get(r.id) },
+        similar: {
+          employees: brief(bySize.get(r)),
+          salary: brief(byPay.get(r)),
+        },
       });
   }
   return result;

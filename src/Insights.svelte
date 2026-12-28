@@ -203,7 +203,7 @@
   }
   onMount(() => {
     // Links from other pages use the fragment, so they stay one address for search engines.
-    const p = new URLSearchParams(location.hash.slice(1) || location.search);
+    const p = new URLSearchParams(location.hash.slice(1) + "&" + location.search.slice(1));
     const c = p.get("chart");
     if (c && /^[0-3]$/.test(c)) chart = Number(c);
     linked = pension && p.get("linked") === "1";

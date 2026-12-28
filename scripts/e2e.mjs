@@ -340,10 +340,13 @@ try {
       await page.goBack();
       await expect(page).toHaveURL(report);
       // Addresses shared before the fragment links keep working.
-      await page.goto(
-        base + "/insights/?id=" + target.id + "&year=" + target.year,
-      );
-      await expect(insights.locator(".card h3")).toHaveText(target.name);
+      for (const anchor of ["", "#top"]) {
+        await page.goto(base + "/insights/");
+        await page.goto(
+          base + "/insights/?id=" + target.id + "&year=" + target.year + anchor,
+        );
+        await expect(insights.locator(".card h3")).toHaveText(target.name);
+      }
       await expect(canonical).toHaveAttribute("href", origin + "/insights/");
     }
     expect(adRequests).toBe(0);

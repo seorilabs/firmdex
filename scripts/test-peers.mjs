@@ -48,9 +48,13 @@ for (const n of [30, 31, 200]) {
   const links = compareFilings([...sample, ...make(40, 2023)], new Map());
   for (const r of sample) {
     const { similar } = links.get(r.id);
+    // Both orders put the same companies next to each other here. The lists
+    // still share none, so every page is linked from at least eight others.
+    const all = [...similar.employees, ...similar.salary].map((x) => x.id);
+    assert.equal(new Set(all).size, all.length);
     for (const key of ["employees", "salary"]) {
       const ids = similar[key].map((x) => x.id);
-      assert.ok(ids.length >= 4 && ids.length <= 6);
+      assert.ok(ids.length >= 4 && ids.length <= 9);
       assert.equal(new Set(ids).size, ids.length);
       assert.ok(!ids.includes(r.id));
       assert.ok(ids.every((id) => id.startsWith("2025-")));
